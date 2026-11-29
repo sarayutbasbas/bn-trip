@@ -722,6 +722,22 @@ const migrations = [
     )`,
     "CREATE INDEX IF NOT EXISTS trip_weather_days_trip_date_idx ON trip_weather_days(trip_id,forecast_date)",
   ] },
+  { version: 60, statements: [
+    `CREATE TABLE IF NOT EXISTS trip_contents (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      trip_id UUID NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+      title VARCHAR(160) NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      content_url TEXT NOT NULL DEFAULT '',
+      image_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
+      storyboard JSONB NOT NULL DEFAULT '[]'::jsonb,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`,
+    "CREATE INDEX IF NOT EXISTS trip_contents_trip_order_idx ON trip_contents(trip_id,sort_order,created_at)",
+  ] },
 ] as const;
 
 let migrationPromise: Promise<void> | null = null;

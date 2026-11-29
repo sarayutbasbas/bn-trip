@@ -147,6 +147,7 @@ import {
   ChevronRight,
   ChevronUp,
   ClipboardList,
+  Clapperboard,
   Cloud,
   CloudFog,
   CloudLightning,
@@ -4305,7 +4306,7 @@ function TripHeader({
   );
 }
 
-type TripSectionView = "plan" | "expenses" | "flights" | "insurance" | "stays" | "workspace";
+type TripSectionView = "plan" | "expenses" | "flights" | "insurance" | "stays" | "workspace" | "contents";
 type TripCompletionStatus = {
   flightIncomplete: boolean;
   accommodationIncomplete: boolean;
@@ -4418,6 +4419,7 @@ function TripSectionNav({
     { id: "flights", label: "เที่ยวบิน", Icon: Plane, disabled: !trip.has_flights, availableInTrip: Boolean(trip.has_flights), hasNotification: completion.flightIncomplete, active: active === "flights", action: () => select("flights") },
     { id: "stays", label: "ที่พัก", Icon: BedDouble, disabled: trip.total_days <= 1, availableInTrip: trip.total_days > 1, hasNotification: completion.accommodationIncomplete, active: active === "stays", action: () => select("stays") },
     { id: "checklist", label: "Checklist", Icon: ClipboardList, hasNotification: completion.checklistIncomplete, active: active === "workspace" && workspaceTab === "checklist", action: () => select("workspace", "checklist") },
+    { id: "contents", label: "Contents", Icon: Clapperboard, active: active === "contents", action: () => select("contents") },
     {
       id: "photos",
       label: "อัลบั้ม",
@@ -5171,6 +5173,10 @@ function TripHub({
     nextView: TripSectionView,
     nextWorkspaceTab = activeWorkspaceTab,
   ) {
+    if (nextView === "contents") {
+      router.push(`/trips/${trip.id}/contents`);
+      return;
+    }
     setView(nextView);
     if (nextView === "workspace") setActiveWorkspaceTab(nextWorkspaceTab);
     const url = new URL(window.location.href);
@@ -5676,6 +5682,7 @@ function TimelineScreen({
         select={(section, workspaceTab) => {
           if (section === "plan") return;
           if (section === "expenses") router.push(`/trips/${trip.id}/expenses`);
+          else if (section === "contents") router.push(`/trips/${trip.id}/contents`);
           else if (section === "workspace") router.push(`/trips/${trip.id}?workspace=${workspaceTab || "checklist"}`);
           else router.push(`/trips/${trip.id}?view=${section}`);
         }}
@@ -6581,6 +6588,8 @@ function ExpensesScreen({
             router.push(
               section === "plan"
                 ? `/trips/${trip.id}`
+                : section === "contents"
+                  ? `/trips/${trip.id}/contents`
                 : section === "workspace"
                   ? `/trips/${trip.id}?workspace=${workspaceTab || "checklist"}`
                 : `/trips/${trip.id}?view=${section}`,
