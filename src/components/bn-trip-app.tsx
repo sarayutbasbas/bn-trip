@@ -8336,7 +8336,7 @@ function CostSheet({
     modal.item?.id || dayItems[0]?.id || "",
   );
   const [currency, setCurrency] = useState(existing?.currency || "THB");
-  const [costCategory,setCostCategory]=useState(modal.item?.accommodation_id?"ที่พัก":existing?.category||"อาหาร");
+  const [costCategory,setCostCategory]=useState(existing?.category || (modal.item?.accommodation_id ? "ที่พัก" : "อาหาร"));
   const dayDate = (day: number) =>
     addDays(localDate(trip.outbound_departure_at, trip.start_date), day - 1);
   const [exchangeRate, setExchangeRate] = useState(
