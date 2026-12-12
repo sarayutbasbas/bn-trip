@@ -1174,8 +1174,8 @@ Object.assign(EN_TEXT, {
   "ยังไม่มี Checklist": "No checklist items yet",
   "ชื่อเอกสาร เช่น ใบจองโรงแรม": "Document name, e.g. hotel booking",
   อัปโหลด: "Upload",
-  "PDF หรือรูปภาพ สูงสุด 15 MB · เลือกเก็บออฟไลน์ภายหลังได้":
-    "PDF or image up to 15 MB · optionally save offline later",
+  "PDF หรือรูปภาพ · เลือกเก็บออฟไลน์ภายหลังได้":
+    "PDF or image · optionally save offline later",
   ลบออกจากออฟไลน์: "Remove offline copy",
   เก็บไว้ออฟไลน์: "Save offline",
   ยังไม่มีเอกสาร: "No documents yet",
@@ -1208,10 +1208,10 @@ Object.assign(EN_TEXT, {
   เพิ่มโดย: "Added by",
   นำเข้ารายการไม่สำเร็จ: "Could not import items",
   พื้นที่เอกสาร: "Document storage",
-  "รูปภาพสูงสุด 3 MB · PDF สูงสุด 5 MB · เลือกเก็บออฟไลน์ภายหลังได้":
-    "Images up to 3 MB · PDFs up to 5 MB · optionally save offline",
-  "รูปจะถูกลดขนาดอัตโนมัติก่อนอัปโหลด · PDF สูงสุด 5 MB · เลือกเก็บออฟไลน์ภายหลังได้":
-    "Images are optimized before upload · PDFs up to 5 MB · optionally save offline",
+  "อัปโหลด PDF หรือรูปภาพได้ทุกขนาด · เลือกเก็บออฟไลน์ภายหลังได้":
+    "Upload PDFs or images of any size · optionally save offline",
+  "รูปจะถูกลดขนาดอัตโนมัติก่อนอัปโหลด · PDF หรือรูปภาพได้ทุกขนาด · เลือกเก็บออฟไลน์ภายหลังได้":
+    "Images are optimized before upload · PDFs or images of any size · optionally save offline",
   "พื้นที่ใกล้เต็มมาก กรุณาลบไฟล์ที่ไม่ใช้":
     "Storage is almost full. Remove unused files.",
   "พื้นที่เหลือน้อย กรุณาตรวจสอบไฟล์":
@@ -1237,14 +1237,14 @@ Object.assign(EN_TEXT, {
   เลือกไฟล์ใหม่: "Choose new file",
   เลือกไฟล์ใหม่แล้ว: "New file selected",
   ไฟล์ปัจจุบัน: "Current file",
-  "ไม่เลือกไฟล์ใหม่ ระบบจะแก้เฉพาะชื่อ · รูปสูงสุด 3 MB · PDF สูงสุด 5 MB":
-    "Without a new file, only the name changes · Images up to 3 MB · PDFs up to 5 MB",
-  "รูปจะถูกลดขนาดอัตโนมัติก่อนอัปโหลด · PDF สูงสุด 5 MB":
-    "Images are optimized before upload · PDFs up to 5 MB",
+  "ไม่เลือกไฟล์ใหม่ ระบบจะแก้เฉพาะชื่อ · PDF หรือรูปภาพได้ทุกขนาด":
+    "Without a new file, only the name changes · PDFs or images of any size",
+  "รูปจะถูกลดขนาดอัตโนมัติก่อนอัปโหลด · PDF หรือรูปภาพได้ทุกขนาด":
+    "Images are optimized before upload · PDFs or images of any size",
   "รูปต้นฉบับต้องมีขนาดไม่เกิน 20 MB":
     "The source image must be 20 MB or smaller",
-  "ไม่สามารถลดรูปให้ต่ำกว่า 3 MB ได้ กรุณาเลือกรูปอื่น":
-    "Could not optimize this image below 3 MB. Please choose another image",
+  "ไม่สามารถเตรียมรูปนี้ได้ กรุณาเลือกรูปอื่น":
+    "Could not prepare this image. Please choose another image",
   ลบไฟล์นี้: "Delete this file",
   แก้ไขไฟล์แล้ว: "File updated",
   แก้ไขเอกสารไม่สำเร็จ: "Could not update document",
@@ -4842,9 +4842,18 @@ function TimelineDayShortcuts({
     let active = true;
     setWeatherLoading(true);
     setWeather(null);
+    const now = new Date();
+    const tripEnded = tripHasEnded(trip, now);
+    const today = zonedClock(now, trip.timezone).date;
+    const dates = Array.from({ length: trip.total_days }, (_, index) => addDays(baseDate, index))
+      .filter(date => tripEnded || date >= today);
+    if (!dates.length) {
+      setWeatherLoading(false);
+      return () => { active = false; };
+    }
     const params = new URLSearchParams({ location: weatherLocation });
     params.set("tripId", trip.id);
-    params.set("dates", Array.from({ length: trip.total_days }, (_, index) => addDays(baseDate, index)).join(","));
+    params.set("dates", dates.join(","));
     if (trip.country_code) params.set("country", trip.country_code);
     fetch(`/api/weather?${params}`, { cache: "no-store" })
       .then(response => response.ok ? response.json() : Promise.reject(new Error("Weather unavailable")))
@@ -4852,7 +4861,7 @@ function TimelineDayShortcuts({
       .catch(() => { if (active) setWeather(null); })
       .finally(() => { if (active) setWeatherLoading(false); });
     return () => { active = false; };
-  }, [trip.id, trip.country_code, trip.total_days, weatherLocation, baseDate]);
+  }, [trip.id, trip.country_code, trip.total_days, trip.timezone, trip.return_departure_at, weatherLocation, baseDate]);
   const railRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const rail = railRef.current;
@@ -8570,6 +8579,8 @@ function CostSheet({
     setError("");
     try {
       await saveCost(modal.item, modal.costIndex, target, cost);
+      await onChanged();
+      notify(modal.costIndex !== undefined ? "แก้ไขค่าใช้จ่ายแล้ว" : "เพิ่มค่าใช้จ่ายใน Timeline แล้ว");
       close();
     } catch (err) {
       setError(
@@ -8677,9 +8688,6 @@ function CostSheet({
           </div>
           <div className="field">
             <label>{t("หมวดหมู่")}</label>
-            {modal.item?.accommodation_id && (
-              <input type="hidden" name="category" value="ที่พัก" />
-            )}
             <select
               name="category"
               value={costCategory}
@@ -8694,7 +8702,6 @@ function CostSheet({
                 }
                 setCostCategory(next);
               }}
-              disabled={Boolean(modal.item?.accommodation_id)}
             >
               {categories.map((category) => (
                 <option key={category} value={category}>
@@ -8790,6 +8797,8 @@ function CostSheet({
               confirmLabel: "ลบค่าใช้จ่าย",
               onConfirm: async () => {
                 await deleteCost(modal.item!, modal.costIndex!);
+                await onChanged();
+                notify("ลบค่าใช้จ่ายแล้ว");
                 setConfirmDelete(false);
                 close();
               },
@@ -10574,11 +10583,6 @@ export function BNTripApp({
       else costs.push(cost);
       await updateItineraryCosts(target, costs);
     }
-    flash(
-      index !== undefined
-        ? "แก้ไขค่าใช้จ่ายแล้ว"
-        : "เพิ่มค่าใช้จ่ายใน Timeline แล้ว",
-    );
   }
   async function deleteCost(item: Itinerary, index: number) {
     if (isLinkedExpense(item, item.cost_items[index])) {
@@ -10588,7 +10592,6 @@ export function BNTripApp({
       item,
       (item.cost_items || []).filter((_, costIndex) => costIndex !== index),
     );
-    flash("ลบค่าใช้จ่ายแล้ว");
   }
   async function removeTrip(trip: Trip) {
     await request(`/api/trips/${trip.id}`, { method: "DELETE" });

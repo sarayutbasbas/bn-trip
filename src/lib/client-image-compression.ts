@@ -92,9 +92,6 @@ export async function compressImageFile(
   options: CompressionOptions,
 ) {
   if (!SUPPORTED_IMAGE_TYPES.has(file.type)) return file;
-  if (file.size > MAX_SOURCE_IMAGE_BYTES)
-    throw new Error("รูปต้นฉบับต้องมีขนาดไม่เกิน 20 MB");
-
   const loaded = await loadImage(file);
   try {
     const scale = Math.min(

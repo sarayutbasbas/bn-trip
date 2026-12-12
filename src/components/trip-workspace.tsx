@@ -1,6 +1,6 @@
 "use client";
 
-import { DOCUMENT_QUOTA_BYTES, DOCUMENT_QUOTA_MESSAGE, PDF_LIMIT_BYTES } from "@/src/lib/document-storage";
+import { DOCUMENT_QUOTA_BYTES } from "@/src/lib/document-storage";
 
 import {
   startTransition,
@@ -27,10 +27,7 @@ import {
   AttachmentPreviewOverlay,
   type AttachmentMediaPreview,
 } from "@/src/components/attachment-preview-overlay";
-import {
-  MAX_SOURCE_IMAGE_BYTES,
-  prepareDocumentFile,
-} from "@/src/lib/client-image-compression";
+import { prepareDocumentFile } from "@/src/lib/client-image-compression";
 import { uploadPrivateDocument } from "@/src/lib/client-blob-upload";
 import { scrollPageToTopAfterOverlay } from "@/src/lib/client-scroll";
 import {
@@ -634,32 +631,10 @@ export function TripWorkspace({
       setError("กรุณาเลือกรูปหรือไฟล์ที่ต้องการอัปโหลด");
       return;
     }
-    const sourceLimit =
-      sourceFile.type === "application/pdf"
-        ? PDF_LIMIT_BYTES
-        : MAX_SOURCE_IMAGE_BYTES;
-    if (sourceFile.size > sourceLimit) {
-      setError(
-        sourceFile.type === "application/pdf"
-          ? DOCUMENT_QUOTA_MESSAGE
-          : "รูปต้นฉบับต้องมีขนาดไม่เกิน 20 MB",
-      );
-      return;
-    }
     setBusy("document");
     setError("");
     try {
       const file = await prepareDocumentFile(sourceFile);
-      const limit =
-        file.type === "application/pdf" ? PDF_LIMIT_BYTES : 3 * 1024 * 1024;
-      if (file.size > limit)
-        throw new Error(
-          file.type === "application/pdf"
-            ? DOCUMENT_QUOTA_MESSAGE
-            : "ไม่สามารถลดรูปให้ต่ำกว่า 3 MB ได้ กรุณาเลือกรูปอื่น",
-        );
-      if (data.documentUsageBytes + file.size > data.documentQuotaBytes)
-        throw new Error(DOCUMENT_QUOTA_MESSAGE);
       form.set("file", file);
       if (data.documentUploadMode === "client") {
         const extension =
@@ -749,18 +724,6 @@ export function TripWorkspace({
     }
     const sourceFile = editDocumentFileRef.current?.files?.[0];
     if (sourceFile) {
-      const sourceLimit =
-        sourceFile.type === "application/pdf"
-          ? PDF_LIMIT_BYTES
-          : MAX_SOURCE_IMAGE_BYTES;
-      if (sourceFile.size > sourceLimit) {
-        setError(
-          sourceFile.type === "application/pdf"
-            ? DOCUMENT_QUOTA_MESSAGE
-            : "รูปต้นฉบับต้องมีขนาดไม่เกิน 20 MB",
-        );
-        return;
-      }
     }
     setBusy(`document:${editingDocument.id}`);
     setError("");
@@ -769,19 +732,6 @@ export function TripWorkspace({
         ? await prepareDocumentFile(sourceFile)
         : undefined;
       if (file) {
-        const limit =
-          file.type === "application/pdf" ? PDF_LIMIT_BYTES : 3 * 1024 * 1024;
-        if (file.size > limit)
-          throw new Error(
-            file.type === "application/pdf"
-              ? DOCUMENT_QUOTA_MESSAGE
-              : "ไม่สามารถลดรูปให้ต่ำกว่า 3 MB ได้ กรุณาเลือกรูปอื่น",
-          );
-        if (
-          data.documentUsageBytes - Number(editingDocument.file_size) + file.size >
-          data.documentQuotaBytes
-        )
-          throw new Error(DOCUMENT_QUOTA_MESSAGE);
       }
       if (file && data.documentUploadMode === "client") {
         const extension =
@@ -1003,20 +953,6 @@ export function TripWorkspace({
       ),
     [data.masterCategories],
   );
-  const usagePercent = Math.min(
-    100,
-    data.documentQuotaBytes
-      ? (data.documentUsageBytes / data.documentQuotaBytes) * 100
-      : 0,
-  );
-  const quotaLevel =
-    usagePercent >= 95
-      ? "critical"
-      : usagePercent >= 85
-        ? "danger"
-        : usagePercent >= 70
-          ? "warning"
-          : "normal";
   const importedIds = useMemo(
     () =>
       new Set(
@@ -1155,7 +1091,6 @@ export function TripWorkspace({
             type="button"
             className="trip-section-add"
             onClick={() => {
-              if (usagePercent >= 100) { setError(DOCUMENT_QUOTA_MESSAGE); return; }
               setError("");
               setDocumentSheetOpen(true);
             }}
@@ -1488,26 +1423,13 @@ export function TripWorkspace({
           />
         ) : (
         <div className="workspace-panel">
-          <div className={`document-quota ${quotaLevel}`}>
+          <div className="document-quota normal">
             <div>
               <strong>{label("พื้นที่เอกสาร")}</strong>
               <span>
-                {(data.documentUsageBytes / 1024 / 1024).toFixed(1)} / {data.documentQuotaBytes / 1024 / 1024} MB ·{" "}
-                {usagePercent.toFixed(0)}%
+                {label("จัดเก็บแล้ว")} {(data.documentUsageBytes / 1024 / 1024).toFixed(1)} MB
               </span>
             </div>
-            <progress max="100" value={usagePercent} />
-            {usagePercent >= 70 && (
-              <small>
-                {label(
-                  usagePercent >= 95
-                    ? "พื้นที่ใกล้เต็มมาก กรุณาลบไฟล์ที่ไม่ใช้"
-                    : usagePercent >= 85
-                      ? "พื้นที่เหลือน้อย กรุณาตรวจสอบไฟล์"
-                      : "เริ่มใช้พื้นที่เกิน 70% แล้ว",
-                )}
-              </small>
-            )}
           </div>
           <label className="document-search">
             <Search size={18} aria-hidden="true" />
@@ -2032,7 +1954,7 @@ export function TripWorkspace({
             </div>
             <small className="document-upload-note">
               {label(
-                "รูปจะถูกลดขนาดอัตโนมัติก่อนอัปโหลด · PDF สูงสุด 5 MB",
+                "รูปจะถูกลดขนาดอัตโนมัติก่อนอัปโหลด · PDF หรือรูปภาพได้ทุกขนาด",
               )}
             </small>
             {error && <p className="login-error">{label(error)}</p>}
@@ -2111,7 +2033,7 @@ export function TripWorkspace({
             </div>
             <small className="document-upload-note">
               {label(
-                "รูปจะถูกลดขนาดอัตโนมัติก่อนอัปโหลด · PDF สูงสุด 5 MB · เลือกเก็บออฟไลน์ภายหลังได้",
+                "รูปจะถูกลดขนาดอัตโนมัติก่อนอัปโหลด · PDF หรือรูปภาพได้ทุกขนาด · เลือกเก็บออฟไลน์ภายหลังได้",
               )}
             </small>
             {error && <p className="login-error">{label(error)}</p>}
@@ -2129,9 +2051,9 @@ export function TripWorkspace({
           </form>
         </div>
       )}
-      {error && (error === DOCUMENT_QUOTA_MESSAGE || checklistSheetOpen || documentSheetOpen || Boolean(editingDocument)) && (
+      {error && (checklistSheetOpen || documentSheetOpen || Boolean(editingDocument)) && (
         <FormErrorDialog
-          title={error === DOCUMENT_QUOTA_MESSAGE ? label("พื้นที่เอกสารไม่เพียงพอ") : documentSheetOpen || editingDocument ? label("ตรวจสอบข้อมูลเอกสาร") : label("ตรวจสอบข้อมูล Checklist")}
+          title={documentSheetOpen || editingDocument ? label("ตรวจสอบข้อมูลเอกสาร") : label("ตรวจสอบข้อมูล Checklist")}
           description={label(error)}
           onClose={() => setError("")}
         />

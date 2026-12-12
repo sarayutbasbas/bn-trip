@@ -8,15 +8,11 @@ type FlightTimeSource = {
 };
 
 export function flightDurationLabel(source: FlightTimeSource) {
-  const hasEnteredTimes = Boolean(
-    source.enteredDepartureLocalText && source.enteredArrivalLocalText,
-  );
-  const departure = hasEnteredTimes
-    ? source.enteredDepartureLocalText!
-    : source.latestDepartureAt || source.scheduledDepartureAt;
-  const arrival = hasEnteredTimes
-    ? source.enteredArrivalLocalText!
-    : source.latestArrivalAt || source.scheduledArrivalAt;
+  // FlightAware timestamps include the origin/destination timezone offsets.
+  // The entered local text has no timezone and subtracting those strings
+  // ignores the timezone difference between airports.
+  const departure = source.latestDepartureAt || source.scheduledDepartureAt;
+  const arrival = source.latestArrivalAt || source.scheduledArrivalAt;
   const totalMinutes = Math.round(
     (new Date(arrival).getTime() - new Date(departure).getTime()) / 60_000,
   );
