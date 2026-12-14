@@ -5875,7 +5875,7 @@ export function LegacyPlanExpensesContent({
   openCost: (item?: Itinerary, index?: number, defaultDay?: number) => void;
 }) {
   const t = useT();
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [collapsedDays, setCollapsedDays] = useState<Set<number>>(
     () => new Set(),
   );
@@ -5941,8 +5941,8 @@ export function LegacyPlanExpensesContent({
       <ExpenseCategoryBar t={t}
         categories={categories}
         total={total}
-        selectedCategory={selectedCategory}
-        onSelectedCategoryChange={setSelectedCategory}
+        selectedCategories={selectedCategories}
+        onSelectedCategoriesChange={setSelectedCategories}
       />
       <div className="expense-days">
         {Array.from({ length: trip.total_days }, (_, index) => index + 1).map(
@@ -6023,6 +6023,7 @@ export function LegacyPlanExpensesContent({
                   <div className="expense-day-list">
                     {dayItems.flatMap((item) =>
                       (item.cost_items || []).map((cost, index) => {
+                        if (selectedCategories.length && !selectedCategories.includes(cost.category || "อื่น ๆ")) return null;
                         const isBaht = (cost.currency || "THB") === "THB";
                         const splitLabel = costSplitLabel(cost, trip.traveller_count);
                         return (
@@ -6286,7 +6287,7 @@ function PlanExpensesContent({
   useEffect(() => { setAllocation(trip.budget_allocation); }, [trip.id, trip.budget_allocation]);
   useEffect(() => { if (!budgetToast) return; const timer = setTimeout(() => setBudgetToast(""), 3500); return () => clearTimeout(timer); }, [budgetToast]);
   const { guests: expenseGuests, loaded: budgetPeopleLoaded } = useExpenseGuests(trip.id);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [collapsedDays, setCollapsedDays] = useState<Set<number>>(
     () => new Set(),
   );
@@ -6321,9 +6322,9 @@ function PlanExpensesContent({
     ),
   ).sort((a, b) => b[1] - a[1]);
   const grandTotal = tripTotal;
-  const selectedCategoryTotal = selectedCategory
-    ? categories.find(([category]) => category === selectedCategory)?.[1] || 0
-    : 0;
+  const selectedCategoryTotal = categories
+    .filter(([category]) => selectedCategories.includes(category))
+    .reduce((sum, [, amount]) => sum + amount, 0);
   const availableDays = Array.from(
     new Set(items.map((item) => item.day_number)),
   ).sort((a, b) => a - b);
@@ -6363,8 +6364,8 @@ function PlanExpensesContent({
       <ExpenseCategoryBar t={t}
         categories={categories}
         total={grandTotal}
-        selectedCategory={selectedCategory}
-        onSelectedCategoryChange={setSelectedCategory}
+        selectedCategories={selectedCategories}
+        onSelectedCategoriesChange={setSelectedCategories}
       />
       <ExpenseMemberSummary costs={allCosts} members={trip.members || []} guests={expenseGuests} allocation={allocation} budget={Number(trip.budget_thb)} today={paymentToday} />
       {budgetSheet && canSplitBudget && <BudgetAllocationSheet tripId={trip.id} saved={allocation} budget={Number(trip.budget_thb)}
@@ -6386,9 +6387,9 @@ function PlanExpensesContent({
                 ),
               );
             const dayCosts = dayItems.flatMap((item) => item.cost_items || []);
-            const visibleDayCosts = selectedCategory
+            const visibleDayCosts = selectedCategories.length
               ? dayCosts.filter(
-                  (cost) => (cost.category || "อื่น ๆ") === selectedCategory,
+                  (cost) => selectedCategories.includes(cost.category || "อื่น ๆ"),
                 )
               : dayCosts;
             const dayTripTotal = dayCosts
@@ -6426,10 +6427,10 @@ function PlanExpensesContent({
                     <small>DAY {displayTripDay(trip, dayNumber)} · {t(`${count} รายการ`)}</small>
                   </button>
                   <div className="expense-day-actions">
-                    {selectedCategory ? (
+                    {selectedCategories.length ? (
                       <div className="day-split-total is-category-filtered">
                         <span>
-                          {t(selectedCategory)}{" "}
+                          {selectedCategories.map(category => t(category)).join(", ")}{" "}
                           <strong>฿{bahtFormat(selectedDayTotal)}</strong>
                         </span>
                       </div>
@@ -6479,8 +6480,8 @@ function PlanExpensesContent({
                 {!isCollapsed && (count === 0 ? (
                   <p className="expense-day-empty">
                     {t(
-                      selectedCategory
-                        ? `${t("วันนี้ไม่มีค่าใช้จ่ายหมวด")} ${t(selectedCategory)}`
+                      selectedCategories.length
+                        ? `${t("วันนี้ไม่มีค่าใช้จ่ายหมวด")} ${selectedCategories.map(category => t(category)).join(", ")}`
                         : dayItems.length
                           ? "ยังไม่มีราคาที่กรอกในวันนี้"
                           : "ยังไม่มี Timeline ในวันนี้",
@@ -6491,8 +6492,8 @@ function PlanExpensesContent({
                     {dayItems.flatMap((item) =>
                       (item.cost_items || []).map((cost, costIndex) => {
                         if (
-                          selectedCategory &&
-                          (cost.category || "อื่น ๆ") !== selectedCategory
+                          selectedCategories.length > 0 &&
+                          !selectedCategories.includes(cost.category || "อื่น ๆ")
                         )
                           return null;
                         const isBaht = (cost.currency || "THB") === "THB";
@@ -6538,16 +6539,16 @@ function PlanExpensesContent({
           },
         )}
       </div>
-      {selectedCategory && typeof document !== "undefined" && createPortal(
+      {selectedCategories.length > 0 && typeof document !== "undefined" && createPortal(
         <button
           type="button"
           className="expense-filter-fab"
-          onClick={() => setSelectedCategory(null)}
+          onClick={() => setSelectedCategories([])}
           title={t("กดเพื่อแสดงทั้งหมด")}
-          aria-label={`${t(selectedCategory)} ฿${bahtFormat(selectedCategoryTotal)} — ${t("กดเพื่อแสดงทั้งหมด")}`}
+          aria-label={`${selectedCategories.map(category => t(category)).join(", ")} ฿${bahtFormat(selectedCategoryTotal)} — ${t("กดเพื่อแสดงทั้งหมด")}`}
         >
           <span className="expense-filter-fab-copy">
-            <strong>{t(selectedCategory)}</strong>
+            <strong>{selectedCategories.map(category => t(category)).join(", ")}</strong>
             <b>฿{bahtFormat(selectedCategoryTotal)}</b>
           </span>
           <X size={16} aria-hidden="true" />
