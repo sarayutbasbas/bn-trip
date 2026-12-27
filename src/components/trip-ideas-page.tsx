@@ -2,7 +2,7 @@
 import { PlaceFilter } from "./place-filter";
 import { matchesPlace } from "../lib/place-filter";
 import { AnimalAvatar } from "./ui/animal-avatar";
-import { TripGrouping, type GroupMode } from "./trip-grouping";
+import { TripGrouping, TripGroupDivider, tripPeriodLabel, type GroupMode } from "./trip-grouping";
 import "./trip-ideas-page.css";
 import { Brand, RefreshButton } from "./app-header";
 import { TripDirectoryControls, TripTypeFilter } from "./trip-directory-controls";
@@ -273,12 +273,14 @@ export function TripIdeasPage({initialIdeas,initialEditId,demo,currentUserId}:{i
   const groups=new Map<string,TripIdea[]>();
   for(const idea of filteredIdeas){
     const key=groupBy==="country"?countryByCode(idea.country_code)?.nameTh||idea.country_code||"ยังไม่ระบุประเทศ":
-      groupBy==="time"?idea.target_year?String(idea.target_year+543)+" / "+(idea.target_month?String(idea.target_month).padStart(2,"0"):"ทั้งปี"):"ยังไม่กำหนดเวลา":
+      groupBy==="time"?idea.target_year?tripPeriodLabel(idea.target_year, idea.target_month):"ยังไม่กำหนดเวลา":
       idea.kind==="planned"?"ทริปที่เล็งไว้":"ลิสต์สักวันหนึ่ง";
     if(!groups.has(key)) groups.set(key,[]);
     groups.get(key)!.push(idea);
   }
-  const sections=[...groups].sort(([a],[b])=>groupBy==="kind"?0:a.localeCompare(b,"th"));
+  // Keep the chronological order from sortIdeas instead of sorting Thai month names.
+  const sections = [...groups];
+  if (groupBy === "country") sections.sort(([a], [b]) => a.localeCompare(b, "th"));
   const kindFilters:TripFilterOption<"all"|TripIdeaKind|"favorite">[]=[
     {value:"all",label:"ทั้งหมด",Icon:Luggage,count:searchedIdeas.length,tone:"all"},
     {value:"planned",label:"เล็งไว้",Icon:CalendarRange,count:searchedIdeas.filter(idea=>idea.kind==="planned").length,tone:"upcoming"},
@@ -382,7 +384,7 @@ export function TripIdeasPage({initialIdeas,initialEditId,demo,currentUserId}:{i
         <section className="trip-ideas-list" aria-label="รายการทริปที่เล็งไว้">
           {refreshing&&!ideas.length?<FetchSkeleton rows={4} label="กำลังโหลดทริปที่เล็งไว้" />:filteredIdeas.length?<div className="trip-idea-groups">
             {sections.map(([title,entries])=><section key={title} className="trip-ideas-group" aria-label={title}>
-              {groupBy!=="kind"||title==="ลิสต์สักวันหนึ่ง"?<div className="trip-ideas-divider"><span/><h2>{title} · {entries.length}</h2><span/></div>:null}
+              {groupBy === "time" ? <TripGroupDivider title={title} /> : groupBy!=="kind"||title==="ลิสต์สักวันหนึ่ง"?<div className="trip-ideas-divider"><span/><h2>{title} · {entries.length}</h2><span/></div>:null}
               <div className="trip-ideas-grid">{entries.map(idea=><IdeaCard key={idea.id} idea={idea} edit={()=>openForm(idea)} convert={()=>convertToTrip(idea)} share={()=>setSharing(idea)} toggleFavorite={()=>void toggleFavorite(idea)} favoriteBusy={favoriteBusyId===idea.id}/>)}</div></section>)}
           </div>:<EmptyState icon={Search} title={hasActiveTripFilters?"ไม่พบทริปที่ตรงกับตัวกรอง":query?"ไม่พบทริปที่ค้นหา":kindFilter==="favorite"?"ยังไม่มีทริปที่ติดดาว":kindFilter!=="all"?"ยังไม่มีทริปในหมวดนี้":"ยังไม่มีทริปที่เล็งไว้"} description={hasActiveTripFilters?"ลองเปลี่ยนประเภททริปหรือปีที่เลือก":query?"ลองค้นหาด้วยชื่อเมืองหรือประเทศอื่น":kindFilter==="favorite"?"กดหัวใจบนการ์ดทริปที่เล็งไว้เพื่อเก็บไว้ที่นี่":kindFilter!=="all"?"ลองเลือกหมวดอื่น หรือเพิ่มทริปใหม่":"เพิ่มสถานที่ที่อยากไปเก็บไว้ก่อนได้"} action="สร้างทริปที่เล็งไว้" onClick={()=>openForm(null)}/>}
         </section>

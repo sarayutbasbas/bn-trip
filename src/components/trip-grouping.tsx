@@ -23,3 +23,21 @@ export function TripGrouping({ value, onChange }: {
     </div>
   );
 }
+
+export function tripPeriodLabel(year: number, month?: number | null) {
+  if (!month) return `ทั้งปี ${year + 543}`;
+  return new Date(year, month - 1, 1, 12).toLocaleDateString("th-TH", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+export function TripGroupDivider({ title }: { title: string }) {
+  return (
+    <div className="trip-directory-divider" role="separator" aria-label={title}>
+      <span />
+      <h2>{title}</h2>
+      <span />
+    </div>
+  );
+}

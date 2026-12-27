@@ -123,6 +123,8 @@ try {
   assert.equal(await p.locator(".trip-ideas-group").count(), 2);
   await group.getByText("ช่วงเวลา").click();
   assert.equal(await p.locator(".trip-ideas-group").count(), 3);
+  assert.deepEqual(await p.locator(".trip-ideas-group .trip-directory-divider h2").allTextContents(),
+    ["มกราคม 2573", "กุมภาพันธ์ 2573", "มีนาคม 2573"]);
   await p.goto("/trips");
   const tripGroup = p.locator(".trip-grouping:visible");
   for (const name of ["ประเทศ","ช่วงเวลา","ประเภท"]) {

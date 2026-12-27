@@ -3,7 +3,7 @@ import { PlaceFilter } from "./place-filter";
 import { placeChoice } from "../lib/place-filter";
 import { AnimalAvatar } from "./ui/animal-avatar";
 import { singleLineName } from "./trip-name-input";
-import { TripGrouping, type GroupMode } from "./trip-grouping";
+import { TripGrouping, TripGroupDivider, tripPeriodLabel, type GroupMode } from "./trip-grouping";
 import { MoneyInput } from "./ui/money-input";
 import { gestureAxis, longPressMs, onGestureInterrupted } from "@/src/lib/gestures";
 
@@ -3378,7 +3378,7 @@ function TripsDirectory({
     }
     return Array.from(groups).sort((a,b)=>groupBy==="country" ? Number(a[1][0].country_code==="TH")-Number(b[1][0].country_code==="TH") : 0).flatMap(([key, trips]) => {
       const label = groupBy === "time" && /^\d{4}-\d{2}$/.test(key)
-        ? new Date(key + "-01T12:00:00").toLocaleDateString("th-TH", {month:"long",year:"numeric"})
+        ? tripPeriodLabel(Number(key.slice(0, 4)), Number(key.slice(5)))
         : key;
       return trips.map((trip, i) => ({ trip, heading: i ? "" : label }));
     });
@@ -3460,11 +3460,7 @@ function TripsDirectory({
             {groupedTrips.map(({trip, heading}, index) => (
               <Fragment key={trip.id}>
                 {heading || (groupBy === "kind" && firstPastTripIndex > 0 && index === firstPastTripIndex) ? (
-                  <div className="trip-directory-divider" role="separator" aria-label={heading || t("ทริปที่ผ่านมาแล้ว")}>
-                    <span />
-                    <h2>{heading || t("ทริปที่ผ่านมาแล้ว")}</h2>
-                    <span />
-                  </div>
+                  <TripGroupDivider title={heading || t("ทริปที่ผ่านมาแล้ว")} />
                 ) : null}
                 <CompactTripCard trip={trip} now={now} priority={index<3} selectTrip={openTrip} manageCollaborators={manageCollaborators} toggleFavorite={toggleFavorite} favoriteBusy={favoriteBusyId === trip.id}/>
               </Fragment>
