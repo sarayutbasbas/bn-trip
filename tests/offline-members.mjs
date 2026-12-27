@@ -23,7 +23,7 @@ try {
   await p.goto("/");
   await p.locator(".local-login button").click();
   await p.waitForSelector(".app-bottom-navigation-item");
-  await p.route("**/api/trips/*/collaborators", route=>route.fulfill({json:[]}));
+  await p.route("**/api/trips/*/collaborators", route=>route.fulfill({json:[1,2,3].map(id=>({id:String(id),display_name:"สมาชิก "+id,email:"test"+id+"@example.com",access_level:"view"}))}));
   await p.route("**/api/collaborators/recent", route=>route.fulfill({json:[]}));
   let release;
   const ready = new Promise(resolve=>{release=resolve});
@@ -54,10 +54,17 @@ try {
     await p.setViewportSize({width,height:844});
     const [left,right] = await chips.evaluateAll(els=>els.slice(0,2).map(el=>[el.offsetWidth,el.offsetTop,el.scrollWidth,el.clientWidth]));
     assert.equal(left[0],right[0]);
-    assert.ok(left[1] < right[1]);
+    assert.equal(left[1],right[1]);
+    for (const cards of [chips, sheet.locator(".collaborator-list .collaborator-row")]) {
+      assert.ok(await cards.evaluateAll(nodes => {
+        const [a,b,c] = nodes.map(el => el.getBoundingClientRect());
+        return a && b && c && a.top === b.top && a.right < b.left && c.top > a.bottom &&
+          nodes.every(el => el.scrollWidth <= el.clientWidth);
+      }));
+    }
     assert.ok(await chips.first().evaluate(el => {
       const [avatar, copy] = el.children;
-      return avatar.offsetWidth >= 48 && avatar.getBoundingClientRect().right <= copy.getBoundingClientRect().left;
+      return avatar.offsetWidth >= Math.min(48, innerWidth * .12) && avatar.getBoundingClientRect().right <= copy.getBoundingClientRect().left;
     }));
     const modes = sheet.locator(".participant-modes button");
     assert.ok(await modes.evaluateAll(nodes => nodes.length === 3 && nodes.every(n => n.offsetTop === nodes[0].offsetTop && n.scrollWidth <= n.clientWidth)));

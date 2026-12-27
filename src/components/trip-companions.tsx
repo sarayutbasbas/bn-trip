@@ -64,7 +64,7 @@ export function TripCompanions({ id, idea = false, editable, mode, onChanged }: 
     </form>}
     {error && <p role="alert" className="login-error">{error}</p>}
     {(people.length > 0 || Boolean(mode)) && <><h3>คนที่ไปด้วย <small>ไม่ใช้บัญชี · {people.length} คน</small></h3>
-      {loading ? <p role="status">กำลังโหลดรายชื่อ…</p> : people.length ? <div className="companion-chips">{people.map(person => <span key={person.id} className={person.participant_type === "member" ? "is-offline-member" : ""}><AnimalAvatar id={person.id}/><span>{person.name}<small>{person.participant_type === "member" ? "สมาชิก · นับค่าใช้จ่าย" : "ผู้ร่วมทริปแบบเพิ่มชื่อ"}</small></span>{editable && <ClearButton onlineOnly type="button" className="companion-remove" aria-label={`ลบ ${person.name}`} disabled={Boolean(removal.deletingId)} onClick={() => removal.requestRemoval(person)} />}</span>)}</div> : <p className="collaborator-empty">เพิ่มชื่อคนที่ไปด้วยได้เลย</p>}</>}
+      {loading ? <p role="status">กำลังโหลดรายชื่อ…</p> : people.length ? <div className="companion-chips">{people.map(person => <span key={person.id} className={person.participant_type === "member" ? "is-offline-member" : ""}><AnimalAvatar id={person.id}/><span><span className="companion-name" title={person.name}>{person.name}</span><small>{person.participant_type === "member" ? "สมาชิก · นับค่าใช้จ่าย" : "ผู้ร่วมทริปแบบเพิ่มชื่อ"}</small></span>{editable && <ClearButton onlineOnly type="button" className="companion-remove" aria-label={`ลบ ${person.name}`} disabled={Boolean(removal.deletingId)} onClick={() => removal.requestRemoval(person)} />}</span>)}</div> : <p className="collaborator-empty">เพิ่มชื่อคนที่ไปด้วยได้เลย</p>}</>}
     {removal.dialog}
   </section>;
 }
