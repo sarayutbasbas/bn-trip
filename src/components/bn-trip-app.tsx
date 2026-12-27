@@ -1853,34 +1853,23 @@ function displayTripDay(
 ) {
   return storedDay - Number(Boolean(trip?.has_day_zero));
 }
-function tripDateRangeLabel(trip: Trip) {
-  const label = (value: string | null) => {
-    if (!value) return "";
-    const date = value.slice(0, 10);
-    return new Date(`${date}T00:00:00`).toLocaleDateString(
-      activeLang === "EN" ? "en-GB" : "th-TH",
-      { day: "numeric", month: "short", year: "2-digit" },
-    );
-  };
-  return [
-    label(trip.outbound_departure_at),
-    label(trip.return_departure_at),
-  ]
-    .filter(Boolean)
-    .join(" - ");
+function tripDateRangeLabel(trip: Trip, missing = "") {
+  const start = trip.outbound_departure_at?.slice(0, 10);
+  const end = trip.return_departure_at?.slice(0, 10);
+  const dates = start && start === end ? [start] : [start, end];
+  return dates.map(date => date
+    ? new Date(`${date}T00:00:00`).toLocaleDateString(
+        activeLang === "EN" ? "en-GB" : "th-TH",
+        { day: "numeric", month: "short", year: "2-digit" },
+      )
+    : missing
+  ).filter(Boolean).join(" - ");
 }
 function tripHeaderRangeLabel(trip: Trip) {
-  const label = (value: string | null) => {
-    if (!value) return activeLang === "EN" ? "Not specified" : "ยังไม่ระบุ";
-    const date = value.slice(0, 10);
-    return new Date(`${date}T00:00:00`).toLocaleDateString(
-      activeLang === "EN" ? "en-GB" : "th-TH",
-      { day: "numeric", month: "short", year: "2-digit" },
-    );
-  };
-  return activeLang === "EN"
-    ? `${label(trip.outbound_departure_at)} - ${label(trip.return_departure_at)} (${tripDurationDays(trip)} days)`
-    : `${label(trip.outbound_departure_at)} - ${label(trip.return_departure_at)} (${tripDurationDays(trip)} วัน)`;
+  const range = tripDateRangeLabel(trip, activeLang === "EN" ? "Not specified" : "ยังไม่ระบุ");
+  const days = tripDurationDays(trip);
+  const unit = activeLang === "EN" ? (days === 1 ? "day" : "days") : "วัน";
+  return `${range} (${days} ${unit})`;
 }
 function bahtFormat(value: number | string) {
   return Number(value || 0).toLocaleString("en-US", {

@@ -68,7 +68,7 @@ try {
       });
     }));
     const modes = sheet.locator(".participant-modes button");
-    assert.ok(await modes.evaluateAll(nodes => nodes.length === 3 && nodes.every(n => n.offsetTop === nodes[0].offsetTop && n.scrollWidth <= n.clientWidth)));
+    assert.ok(await modes.evaluateAll(nodes => nodes.length === 3 && nodes.every(n => n.offsetWidth === nodes[0].offsetWidth && n.offsetTop === nodes[0].offsetTop && n.scrollWidth <= n.clientWidth)));
     for (const i of [0,1,2]) {
       await modes.nth(i).tap();
       const input = sheet.locator(i === 0 ? ".collaborator-form input" : ".companion-form input");
@@ -76,6 +76,18 @@ try {
       const list = await sheet.locator(".collaborator-list").boundingBox();
       assert.ok(field.y + field.height < list.y);
       assert.equal(await cards.count(),33);
+    }
+  }
+  for (const email of [false,true]) {
+    await p.route("**/api/trips/*/collaborators", r => r.fulfill({json:email ? [{id:"1",email:"test@example.com",access_level:"view"}] : []}));
+    await p.route("**/api/trips/*/expense-guests", r => r.fulfill({json:email ? [] : [{id:"2",name:"ทดสอบชื่อยาวมาก",participant_type:"member"}]}));
+    await p.reload();
+    await p.locator(".shared-trip-avatars-header").first().tap();
+    await sheet.getByText("1 คน",{exact:true}).waitFor();
+    const only = sheet.locator(".collaborator-row:only-child");
+    for (const width of [320,390,430]) {
+      await p.setViewportSize({width,height:844});
+      assert.ok(await only.evaluate(el => el.offsetWidth === el.parentElement.clientWidth && el.scrollWidth <= el.clientWidth));
     }
   }
   console.log(engine,"members passed");

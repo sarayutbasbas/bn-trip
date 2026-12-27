@@ -1,6 +1,6 @@
 {
   "name": "routerao",
-  "version": "0.1.47",
+  "version": "0.1.48",
   "private": true,
   "engines": {
     "node": "24.x"
