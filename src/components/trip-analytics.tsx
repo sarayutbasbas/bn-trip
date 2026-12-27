@@ -283,7 +283,7 @@ export function TravelAnalyticsDashboard({
   }, [refreshAnalytics, refreshRequestRef]);
   const money = (value: number) => `฿${bahtFormat(value)}`;
   const rankedCountries = data.countries.filter(
-    (item) => scope === "all" || item.countryCode !== "TH",
+    (item) => item.countryCode !== "TH",
   );
   const maxCountryTrips = Math.max(
     1,

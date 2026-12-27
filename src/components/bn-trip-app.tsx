@@ -1042,6 +1042,8 @@ Object.assign(EN_TEXT, {
   เพิ่มโดย: "Added by",
   นำเข้ารายการไม่สำเร็จ: "Could not import items",
   พื้นที่เอกสาร: "Document storage",
+  รูปภาพ: "Images",
+  อื่นๆ: "Other",
   "อัปโหลด PDF หรือรูปภาพได้ทุกขนาด · เลือกเก็บออฟไลน์ภายหลังได้":
     "Upload PDFs or images of any size · optionally save offline",
   "รูปจะถูกลดขนาดอัตโนมัติก่อนอัปโหลด · PDF หรือรูปภาพได้ทุกขนาด · เลือกเก็บออฟไลน์ภายหลังได้":

@@ -101,6 +101,7 @@ try {
       data.years=[2,6,4].map((trips,i)=>({...data.years[0],year:2023+i,trips,destinations:3,totalExpense:1200}));
       data.countries=Array.from({length:12},(_,i)=>({country:"Country "+i,countryCode:"",trips:12-i,totalExpense:0}));
       data.destinations=data.countries.map(({country,trips})=>({nameTh:country,nameEn:country,id:country,trips}));
+      data.countries.unshift({country:"ไทย",countryCode:"TH",trips:500,totalExpense:0});
     }
     await route.fulfill({response,json});
   });
@@ -113,6 +114,8 @@ try {
     assert.equal(await rows.count(),5);
     await toggle.tap();
     assert.equal(await rows.count(),12);
+    assert.equal(await rows.getByText("ไทย",{exact:true}).count(),0);
+    assert.equal(await rows.first().locator("u").evaluate(el=>el.style.width),"100%");
     await toggle.tap();
     assert.equal(await rows.count(),5);
     await p.locator(".analytics-ranking-card summary").tap();

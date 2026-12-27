@@ -189,6 +189,19 @@ try {
   source+="xref\n0 5\n0000000000 65535 f \n"+offsets.join("")+"trailer\n<< /Root 1 0 R /Size 5 >>\nstartxref\n"+xref+"\n%%EOF";
   await p.route("**/documents/sample/file",route=>route.fulfill({contentType:"application/pdf",body:source}));
   await p.goto(path + "?workspace=documents");
+  const storage = p.locator(".document-quota");
+  await storage.waitFor();
+  assert.equal(await storage.locator("strong").innerText(), "120 B");
+  const background = () => storage.locator(".document-storage-hero").evaluate(el => getComputedStyle(el).backgroundImage);
+  const previousTheme = await p.evaluate(() => document.documentElement.getAttribute("data-art"));
+  await p.evaluate(() => document.documentElement.dataset.art = "japan");
+  const japan = await background();
+  await p.evaluate(() => document.documentElement.dataset.art = "beach");
+  assert.notEqual(await background(), japan);
+  await p.evaluate(theme => {
+    if (theme === null) document.documentElement.removeAttribute("data-art");
+    else document.documentElement.dataset.art = theme;
+  }, previousTheme);
   const thumbnail=p.locator(".pdf-preview canvas");
   await thumbnail.scrollIntoViewIfNeeded();
   await thumbnail.waitFor({state:"visible"});

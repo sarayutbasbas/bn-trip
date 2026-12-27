@@ -49,7 +49,7 @@ import {
   peekClientResource,
   workspaceResourceKey,
 } from "@/src/lib/client-resource-cache";
-import { AlertTriangle, Check, ChevronRight, Circle, Download, FileText, ListChecks, Pencil, Plus, Upload, UserPlus } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, Circle, Download, FileText, FolderOpen, Images, ListChecks, Pencil, Plus, Upload, UserPlus } from "lucide-react";
 
 type Member = {
   id: string;
@@ -152,6 +152,58 @@ const ownerLast = (members: Member[]) =>
   [...members].sort(
     (left, right) => Number(left.role === "owner") - Number(right.role === "owner"),
   );
+
+function storageSize(bytes: number) {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let unit = 0;
+  while (bytes >= 1024 && unit < units.length - 1) {
+    bytes /= 1024;
+    unit++;
+  }
+  return `${Number(bytes.toFixed(unit ? 2 : 0))} ${units[unit]}`;
+}
+
+function DocumentStorage({ documents, label }: {
+  documents: DocumentItem[];
+  label: (value: string) => string;
+}) {
+  const groups = {
+    pdf: { title: "PDF", Icon: FileText, count: 0, bytes: 0 },
+    image: { title: label("รูปภาพ"), Icon: Images, count: 0, bytes: 0 },
+    other: { title: label("อื่นๆ"), Icon: FolderOpen, count: 0, bytes: 0 },
+  };
+  let total = 0;
+  let count = 0;
+  for (const file of documents) {
+    if (file.source === "trip-plan") continue;
+    const group = file.mime_type === "application/pdf" ? groups.pdf
+      : file.mime_type.startsWith("image/") ? groups.image : groups.other;
+    const bytes = Number(file.file_size) || 0;
+    group.count++;
+    group.bytes += bytes;
+    count++;
+    total += bytes;
+  }
+  return (
+    <section className="document-quota" aria-label={label("พื้นที่เอกสาร")}>
+      <div className="document-storage-hero">
+        <span><FolderOpen size={17} aria-hidden />{label("พื้นที่เอกสาร")}</span>
+        <small>{count} {label("ไฟล์")}</small>
+        <strong>{storageSize(total)}</strong>
+      </div>
+      <div className="document-storage-breakdown">
+        {Object.values(groups).map(({ title, Icon, count, bytes }) =>
+          count > 0 && (
+            <div key={title}>
+              <span><Icon size={15} aria-hidden />{title} · {count}</span>
+              <b>{storageSize(bytes)}</b>
+            </div>
+          )
+        )}
+      </div>
+    </section>
+  );
+}
 
 export function TripWorkspace({
   tripId,
@@ -1344,14 +1396,7 @@ export function TripWorkspace({
           />
         ) : (
         <div className="workspace-panel">
-          <div className="document-quota normal">
-            <div>
-              <strong>{label("พื้นที่เอกสาร")}</strong>
-              <span>
-                {label("จัดเก็บแล้ว")} {(data.documentUsageBytes / 1024 / 1024).toFixed(1)} MB
-              </span>
-            </div>
-          </div>
+          <DocumentStorage documents={data.documents} label={label} />
           <SearchField className="document-search" value={documentSearch} onChange={setDocumentSearch} placeholder={label("ค้นหาเอกสารหรือชื่อไฟล์")} clearLabel={label("ล้างการค้นหา")} />
           <div className="document-list">
             {filteredDocuments.map((item) => (
