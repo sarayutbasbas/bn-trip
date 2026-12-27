@@ -1,3 +1,4 @@
+import { OnlineButton } from "@/src/components/online-controls";
 import type { LucideIcon } from "lucide-react";
 
 export type TripFilterOption<Value extends string> = {
@@ -26,7 +27,7 @@ export function TripSegmentedFilter<Value extends string>({
   return (
     <nav className={`status-filter ${className}`.trim()} aria-label={ariaLabel}>
       {options.map(({ value: optionValue, label, Icon, count, tone }) => (
-        <button
+        <OnlineButton
           type="button"
           key={optionValue}
           className={`${value === optionValue ? "active " : ""}status-${tone}`}
@@ -35,7 +36,7 @@ export function TripSegmentedFilter<Value extends string>({
         >
           <Icon size={24} aria-hidden="true" />
           <span><strong>{label}</strong><small>{count} {tripLabel}</small></span>
-        </button>
+        </OnlineButton>
       ))}
     </nav>
   );

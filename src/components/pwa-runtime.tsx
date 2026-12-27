@@ -1,12 +1,13 @@
 "use client";
+import { Notice } from "./ui/toast";
 import { useEffect, useState } from "react";
 import { getCurrentAccount } from "@/src/lib/client-account";
 import { notifyOfflineDocumentsChanged } from "@/src/lib/offline-document-usage";
 
-export function PwaRuntime(){
+export function PwaRuntime({registerWorker=true}={}){
   const [offline,setOffline]=useState(false);
-  useEffect(()=>{if("serviceWorker" in navigator)void navigator.serviceWorker.register("/sw.js");void getCurrentAccount().then(async account=>{const previous=localStorage.getItem("bn-trip-offline-user-id");if(previous&&previous!==account.id)await clearPrivateOfflineData();localStorage.setItem("bn-trip-offline-user-id",account.id)}).catch(()=>{});const update=()=>setOffline(!navigator.onLine);update();window.addEventListener("online",update);window.addEventListener("offline",update);return()=>{window.removeEventListener("online",update);window.removeEventListener("offline",update)}},[]);
-  return offline?<div className="offline-status" role="status">ออฟไลน์ · กำลังแสดงข้อมูลที่บันทึกไว้</div>:null;
+  useEffect(()=>{if(registerWorker&&"serviceWorker" in navigator)void navigator.serviceWorker.register("/sw.js");void getCurrentAccount().then(async account=>{const previous=localStorage.getItem("bn-trip-offline-user-id");if(previous&&previous!==account.id)await clearPrivateOfflineData();localStorage.setItem("bn-trip-offline-user-id",account.id)}).catch(()=>{});const update=()=>setOffline(!navigator.onLine);update();window.addEventListener("online",update);window.addEventListener("offline",update);return()=>{window.removeEventListener("online",update);window.removeEventListener("offline",update)}},[registerWorker]);
+  return offline?<Notice className="offline-status">ออฟไลน์ · ใช้ข้อมูลในเครื่อง</Notice>:null;
 }
 
 export async function clearPrivateOfflineData(){

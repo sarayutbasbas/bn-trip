@@ -1,9 +1,19 @@
 "use client";
+import { PdfThumbnail } from "./ui/pdf-thumbnail";
+import { AnimalAvatar } from "./ui/animal-avatar";
+import "./master-picker.css";
 
+import { ToolbarLink } from "./ui/buttons";
+import { SearchField } from "./ui/search-field";
+import { Toast } from "./ui/toast";
+import { AddButton, AppButton, CompactDeleteButton, EditButton, MoreButton } from "@/src/components/ui/buttons";
+import { DecisionDialog } from "@/src/components/decision-dialog";
+import { useOnline,useOfflineFilterReset, OnlineButton } from "@/src/components/online-controls";
 import { DOCUMENT_QUOTA_BYTES } from "@/src/lib/document-storage";
 
 import {
   startTransition,
+  useCallback,
   useDeferredValue,
   useEffect,
   useMemo,
@@ -16,7 +26,7 @@ import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useFormDirty } from "@/src/components/use-form-dirty";
 import { DocumentFilePicker } from "@/src/components/document-file-picker";
-import { BottomSheet, BlockingSaveOverlay, useBlockingSubmit } from "@/src/components/bottom-sheet";
+import { BottomSheet } from "@/src/components/bottom-sheet";
 import { ChecklistActionPopover } from "@/src/components/checklist-action-popover";
 import { FormErrorDialog } from "@/src/components/form-error-dialog";
 import { ChecklistCategoryIcon } from "@/src/components/checklist-category-icon";
@@ -39,23 +49,7 @@ import {
   peekClientResource,
   workspaceResourceKey,
 } from "@/src/lib/client-resource-cache";
-import {
-  AlertTriangle,
-  Check,
-  ChevronRight,
-  Circle,
-  Download,
-  FileText,
-  ListChecks,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-  Upload,
-  UserPlus,
-  X,
-} from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, Circle, Download, FileText, ListChecks, Pencil, Plus, Upload, UserPlus } from "lucide-react";
 
 type Member = {
   id: string;
@@ -90,6 +84,7 @@ type Checklist = {
   created_by_name: string | null;
 };
 type DocumentItem = {
+  updated_at?:string;
   id: string;
   title: string;
   original_filename: string;
@@ -141,8 +136,8 @@ const EMPTY: Workspace = {
   documentQuotaBytes: DOCUMENT_QUOTA_BYTES,
   documentUsageBytes: 0,
 };
-import { notifyOfflineDocumentsChanged } from "@/src/lib/offline-document-usage";
-const offlineKey = (tripId: string) => `bn-trip-offline-documents:${tripId}`;
+import {docPath,keepDocument,markSaved,staging} from "../../frontend/media";
+import { documentVersion,OFFLINE_DOCUMENT_CACHE, OFFLINE_DOCUMENTS_CHANGED } from "@/src/lib/offline-document-usage";
 const tripCategoryValue = (name: string) => `trip:${name}`;
 const checklistCategoryPayload = (value: string) =>
   value.startsWith("trip:")
@@ -169,7 +164,6 @@ export function TripWorkspace({
   initialTab?: "checklist" | "documents";
   onDocumentsChanged?: () => void | Promise<void>;
 }) {
-  const { saving: saveInFlight, guard: guardSave } = useBlockingSubmit();
   const pathname = usePathname();
   const selection = useChecklistSelection();
   const searchParams = useSearchParams();
@@ -190,12 +184,18 @@ export function TripWorkspace({
   const [categoryId, setCategoryId] = useState("");
   const [assignee, setAssignee] = useState("");
   const [busy, setBusy] = useState("");
+  const online=useOnline();
+  const [staleIds,setStaleIds]=useState<string[]>([]);
+  const [stagedIds,setStagedIds]=useState<string[]>([]);
   const [offlineIds, setOfflineIds] = useState<string[]>([]);
   const [masterOpen, setMasterOpen] = useState(false);
   const [checklistSheetOpen, setChecklistSheetOpen] = useState(false);
   const [documentSheetOpen, setDocumentSheetOpen] = useState(false);
   const [checklistSearch, setChecklistSearch] = useState("");
   const [documentSearch, setDocumentSearch] = useState("");
+  useOfflineFilterReset(() => {
+    setDocumentSearch(""); setChecklistSearch("");
+  });
   const [documentTitle, setDocumentTitle] = useState("");
   const [documentFileName, setDocumentFileName] = useState("");
   const [editingDocument, setEditingDocument] = useState<DocumentItem | null>(
@@ -298,7 +298,7 @@ export function TripWorkspace({
   ) {
     const resourceKey = workspaceResourceKey(tripId, targetTab);
     const cached = peekClientResource<Partial<Workspace>>(resourceKey);
-    if (!cached) setLoading(true);
+    if (!cached && (!force || targetTab !== tab)) setLoading(true);
     setError("");
     try {
       const body = await loadClientResource<Partial<Workspace>>(
@@ -321,10 +321,7 @@ export function TripWorkspace({
         );
       }
       setData((current) => ({ ...current, ...body }) as Workspace);
-      if (targetTab === "documents")
-        setOfflineIds(
-          JSON.parse(localStorage.getItem(offlineKey(tripId)) || "[]"),
-        );
+
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "โหลดข้อมูลไม่สำเร็จ",
@@ -793,20 +790,67 @@ export function TripWorkspace({
       setBusy("");
     }
   }
-  function fileUrl(item: DocumentItem) {
-    return item.file_url || `/api/trips/${tripId}/documents/${item.id}/file`;
+  const fileUrl = useCallback((item: DocumentItem) =>
+    item.file_url || docPath(tripId, item.id), [tripId]);
+  function previewUrl(item:DocumentItem){
+    const url=fileUrl(item);
+    return online && staleIds.includes(item.id) && !stagedIds.includes(item.id)
+      ? url+"?offline-refresh=1" : url;
   }
+  useEffect(()=>{
+    if(tab!=="documents")return;
+    let revision=0;
+    async function scan(){
+      const request=++revision;
+      try{
+        const [cache,staged]=await Promise.all([caches.open(OFFLINE_DOCUMENT_CACHE),caches.open(staging)]);
+        const saved:string[]=[],pending:string[]=[],stale:string[]=[];
+        const stagedPaths=new Set((await staged.keys()).map(key=>new URL(key.url).pathname));
+        for(const item of data.documents){
+          if(request!==revision)return;
+          const url=fileUrl(item);
+          if(stagedPaths.has(new URL(url,location.href).pathname)){
+            pending.push(item.id);
+            continue;
+          }
+          const response=await cache.match(url,{ignoreSearch:true,ignoreVary:true});
+          if(!response?.ok)continue;
+          const expected=item.source==="trip-plan"?null:documentVersion(item);
+          if(expected&&response.headers.get("X-Document-Version")!==expected)stale.push(item.id);
+          else saved.push(item.id);
+        }
+        if(request!==revision)return;
+        setOfflineIds(saved);
+        setStaleIds(stale);
+        setStagedIds(pending);
+      }catch{
+        if(request===revision){setOfflineIds([]);setStagedIds([]);setStaleIds([])}
+      }
+    }
+    let timer:number;
+    function scheduleScan(){
+      revision++;
+      clearTimeout(timer);
+      timer=window.setTimeout(scan,120);
+    }
+    void scan();
+    window.addEventListener(OFFLINE_DOCUMENTS_CHANGED,scheduleScan);
+    window.addEventListener("focus",scheduleScan);
+    return ()=>{
+      revision++;
+      clearTimeout(timer);
+      window.removeEventListener(OFFLINE_DOCUMENTS_CHANGED,scheduleScan);
+      window.removeEventListener("focus",scheduleScan);
+    };
+  },[tab,fileUrl,data.documents]);
   async function saveOffline(item: DocumentItem) {
     setBusy(item.id);
+    setError("");
     try {
-      const response = await fetch(fileUrl(item), { credentials: "include" });
-      if (!response.ok) throw new Error("ดาวน์โหลดเอกสารไม่สำเร็จ");
-      const cache = await caches.open("bn-trip-private-documents-v1");
-      await cache.put(fileUrl(item), response.clone());
-      const next = [...new Set([...offlineIds, item.id])];
-      setOfflineIds(next);
-      localStorage.setItem(offlineKey(tripId), JSON.stringify(next));
-      notifyOfflineDocumentsChanged();
+      await keepDocument(fileUrl(item),item,AbortSignal.timeout(120000));
+      setOfflineIds(ids=>[...new Set([...ids,item.id])]);
+      setStaleIds(ids=>ids.filter(id=>id!==item.id));
+      markSaved(tripId,item.id,true);
       notify("ดาวน์โหลดเอกสารออฟไลน์สำเร็จแล้ว");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "ดาวน์โหลดไม่สำเร็จ");
@@ -815,61 +859,12 @@ export function TripWorkspace({
     }
   }
   async function removeOffline(item: DocumentItem) {
-    const cache = await caches.open("bn-trip-private-documents-v1");
-    await cache.delete(fileUrl(item));
-    const next = offlineIds.filter((id) => id !== item.id);
-    setOfflineIds(next);
-    localStorage.setItem(offlineKey(tripId), JSON.stringify(next));
-    notifyOfflineDocumentsChanged();
+    const cache = await caches.open(OFFLINE_DOCUMENT_CACHE);
+    await cache.delete(fileUrl(item),{ignoreSearch:true,ignoreVary:true});
+    setOfflineIds(ids=>ids.filter(id=>id!==item.id));
+    setStaleIds(ids=>ids.filter(id=>id!==item.id));
+    markSaved(tripId,item.id,false);
   }
-  useEffect(() => {
-    if (
-      !checklistSheetOpen &&
-      !documentSheetOpen &&
-      !editingDocument &&
-      !masterOpen &&
-      !assigningItemId &&
-      !editingItemId
-    )
-      return;
-    const root = document.documentElement;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setChecklistSheetOpen(false);
-        setDocumentSheetOpen(false);
-        setEditingDocument(null);
-        setMasterOpen(false);
-        setAssigningItemId(null);
-        setEditingItemId(null);
-      }
-    };
-    root.classList.add("sheet-open");
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      root.classList.remove("sheet-open");
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [
-    checklistSheetOpen,
-    documentSheetOpen,
-    editingDocument,
-    masterOpen,
-    assigningItemId,
-    editingItemId,
-  ]);
-  useEffect(() => {
-    if (!deleteTarget) return;
-    const root = document.documentElement;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDeleteTarget(null);
-    };
-    root.classList.add("confirm-open");
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      root.classList.remove("confirm-open");
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [deleteTarget]);
   useEffect(
     () => () => {
       assignmentTimers.current.forEach((timer) => clearTimeout(timer));
@@ -897,7 +892,9 @@ export function TripWorkspace({
   const checklistKeyword = deferredChecklistSearch
     .trim()
     .toLocaleLowerCase("th");
+  const selectedIds = useMemo(() => new Set(selection.selected), [selection.selected]);
   const checklistView = useMemo(() => {
+    let doneCount = 0;
     const groups = new Map<string, Checklist[]>();
     const visibleGroups = new Map<string, Checklist[]>();
     const completed = new Map<string, number>();
@@ -906,8 +903,10 @@ export function TripWorkspace({
       const categoryItems = groups.get(category);
       if (categoryItems) categoryItems.push(item);
       else groups.set(category, [item]);
-      if (item.completed_at)
+      if (item.completed_at) {
+        doneCount++;
         completed.set(category, (completed.get(category) || 0) + 1);
+      }
       if (
         !checklistKeyword ||
         `${item.title} ${category}`
@@ -920,6 +919,10 @@ export function TripWorkspace({
       }
     }
     return {
+      doneCount,
+      percent: Math.round(doneCount * 100 / (data.checklist.length || 1)),
+      allIds: data.checklist.map(item => item.id),
+      visibleIds: [...visibleGroups.values()].flatMap(group => group.map(item => item.id)),
       groups,
       visibleGroups,
       completed,
@@ -1022,8 +1025,9 @@ export function TripWorkspace({
   }
   function openDocument(item: DocumentItem) {
     setDocumentPreview({
-      url: fileUrl(item),
+      url: previewUrl(item),
       title: item.title,
+      filename: item.original_filename,
       mimeType: item.mime_type,
     });
   }
@@ -1038,16 +1042,10 @@ export function TripWorkspace({
 
   return (
     <section className="trip-workspace">
-      <BlockingSaveOverlay visible={saveInFlight} />
       {toast &&
-        createPortal(
-          <div className="toast toast-success" role="status" aria-live="polite">
-            <Check size={16} />
-            {label(toast)}
-          </div>,
-          document.body,
-        )}
+        <Toast>{label(toast)}</Toast>}
       <TripSectionHeading
+        className={`trip-panel-art workspace-${tab}-heading`}
         title={label(tab === "checklist" ? "Checklist" : "เอกสารของทริป")}
         subtitle={label(
           tab === "checklist"
@@ -1056,51 +1054,22 @@ export function TripWorkspace({
         )}
         actions={tab === "checklist" ? (
           <>
-            <button
-              type="button"
-              className="trip-section-add"
-              disabled={loading}
-              onClick={openMasterChecklist}
-              aria-label={label("เลือกจาก Master Checklist")}
-              title={label("เลือกจาก Master Checklist")}
-            >
-              <ListChecks size={20} />
-              <span>{label("เลือกจาก Master Checklist")}</span>
-            </button>
-            <button
-              type="button"
-              className="trip-section-add"
-              disabled={loading}
-              onClick={() => {
+            <AppButton variant="section" type="button" disabled={loading} onClick={openMasterChecklist} aria-label={label("เลือกจาก Master Checklist")} title={label("เลือกจาก Master Checklist")}><ListChecks size={20} />
+              <span>{label("เลือกจาก Master Checklist")}</span></AppButton>
+            <AddButton type="button" disabled={loading} onClick={() => {
                 setError("");
                 setMasterOpen(false);
                 setEditingItemId(null);
                 setTitle("");
                 setAssignee("");
                 setChecklistSheetOpen(true);
-              }}
-              aria-label={label("เพิ่ม Checklist")}
-              title={label("เพิ่ม Checklist")}
-            >
-              <Plus size={21} />
-              <span>{label("เพิ่ม Checklist")}</span>
-            </button>
+              }} aria-label={label("เพิ่ม Checklist")} title={label("เพิ่ม Checklist")}><span>{label("เพิ่ม Checklist")}</span></AddButton>
           </>
         ) : (
-          <button
-            type="button"
-            className="trip-section-add"
-            onClick={() => {
+          <AddButton type="button" onClick={() => {
               setError("");
               setDocumentSheetOpen(true);
-            }}
-            disabled={loading}
-            aria-label={label("เพิ่มไฟล์")}
-            title={label("เพิ่มไฟล์")}
-          >
-            <Plus size={21} />
-            <span>{label("เพิ่มไฟล์")}</span>
-          </button>
+            }} disabled={loading} aria-label={label("เพิ่มไฟล์")} title={label("เพิ่มไฟล์")}><span>{label("เพิ่มไฟล์")}</span></AddButton>
         )}
       />
       {error && <p className="workspace-error">{label(error)}</p>}
@@ -1125,27 +1094,14 @@ export function TripWorkspace({
         ) : (
         <div className="workspace-panel">
           <div className="checklist-master-actions">
-            <label className="document-search checklist-search">
-              <Search size={18} aria-hidden="true" />
-              <input
-                type="search"
-                value={checklistSearch}
-                onChange={(event) => setChecklistSearch(event.target.value)}
-                placeholder={label("ค้นหา Checklist")}
-                aria-label={label("ค้นหา Checklist")}
-              />
-              {checklistSearch && (
-                <button
-                  type="button"
-                  onClick={() => setChecklistSearch("")}
-                  aria-label={label("ล้างการค้นหา")}
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </label>
+            <SearchField className="document-search checklist-search" value={checklistSearch} onChange={setChecklistSearch} placeholder={label("ค้นหา Checklist")} clearLabel={label("ล้างการค้นหา")} />
           </div>
-          <ChecklistBulkDelete selection={selection} scope="trip" allIds={data.checklist.map(item => item.id)} visibleIds={[...checklistView.visibleGroups.values()].flat().map(item => item.id)} itemUrl={id => `/api/trips/${tripId}/checklist/${id}`} onStart={() => setOpenChecklistActionMenu(null)} onDeleted={ids => {
+          <div className="packing-progress">
+            <div><strong>{checklistView.doneCount} / {data.checklist.length}</strong> เสร็จแล้ว</div>
+            <b>{checklistView.percent}%</b>
+            <progress className="ux-meter" aria-label="ความคืบหน้า Checklist" value={checklistView.doneCount} max={data.checklist.length||1}/>
+          </div>
+          <ChecklistBulkDelete selection={selection} scope="trip" allIds={checklistView.allIds} visibleIds={checklistView.visibleIds} itemUrl={id => `/api/trips/${tripId}/checklist/${id}`} onStart={() => setOpenChecklistActionMenu(null)} onDeleted={ids => {
             setData(current => ({ ...current, checklist: current.checklist.filter(item => !ids.includes(item.id)) }));
             invalidateWorkspaceTabs("checklist", "history");
             signalCompletionChanged();
@@ -1181,8 +1137,8 @@ export function TripWorkspace({
                 masterCategoryIconByName.get(
                   category.toLocaleLowerCase("th"),
                 ) || categoryItems[0]?.category_icon_key;
-              const categoryIds = categoryItems.map((item) => item.id);
-              const allCategorySelected = categoryIds.every((id) => selection.selected.includes(id));
+              const categoryIds = selection.active ? categoryItems.map((item) => item.id) : [];
+              const allCategorySelected = categoryIds.every((id) => selectedIds.has(id));
               return (
                 <section
                   className={`checklist-category-card checklist-tone-${categoryIndex % 4} ${collapsed ? "collapsed" : ""}`}
@@ -1242,16 +1198,7 @@ export function TripWorkspace({
                       >
                         <UserPlus size={16}/>
                       </button>
-                      <button
-                        type="button"
-                        className="checklist-category-delete"
-                        onClick={() => setDeleteTarget({ kind: "category", category, items: categoryItems })}
-                        disabled={busy === `category:${category}`}
-                        aria-label={label(`ลบทั้งหมวด ${category}`)}
-                        title={label("ลบทั้งหมวด")}
-                      >
-                        <Trash2 size={16}/>
-                      </button>
+                      <CompactDeleteButton type="button" className="checklist-category-delete" onClick={() => setDeleteTarget({ kind: "category", category, items: categoryItems })} disabled={busy === `category:${category}`} aria-label={label(`ลบทั้งหมวด ${category}`)} title={label("ลบทั้งหมวด")} />
                     </>}
                   </div>
                   {!collapsed && (
@@ -1286,7 +1233,7 @@ export function TripWorkspace({
                                 completed: !item.completed_at,
                               })
                             }
-                            aria-pressed={selection.active ? selection.selected.includes(item.id) : Boolean(item.completed_at)}
+                            aria-pressed={selection.active ? selectedIds.has(item.id) : Boolean(item.completed_at)}
                             aria-label={label(
                               selection.active ? `เลือก ${item.title}` : item.completed_at
                                 ? `ทำเครื่องหมาย ${item.title} ว่ายังไม่เสร็จ`
@@ -1322,16 +1269,13 @@ export function TripWorkspace({
                                 unoptimized
                               />
                             ) : item.assigned_name ? (
-                              <span>{item.assigned_name.slice(0, 1)}</span>
+                              <AnimalAvatar id={item.assigned_user_id || item.assigned_name} />
                             ) : (
                               <UserPlus size={15} />
                             )}
                           </button>
                           <div className="checklist-action-menu-wrap">
-                            <button
-                              type="button"
-                              className="checklist-more"
-                              onClick={(event) => {
+                            <MoreButton type="button" onClick={(event) => {
                                 const isClosing =
                                   openChecklistActionMenu === item.id;
                                 setOpenChecklistActionMenu(
@@ -1340,19 +1284,9 @@ export function TripWorkspace({
                                 setChecklistActionAnchor(
                                   isClosing ? null : event.currentTarget,
                                 );
-                              }}
-                              aria-label={label(`เมนู ${item.title}`)}
-                              aria-expanded={openChecklistActionMenu === item.id}
-                            >
-                              <MoreHorizontal size={19} />
-                            </button>
+                              }} aria-label={label(`เมนู ${item.title}`)} aria-expanded={openChecklistActionMenu === item.id} />
                             {openChecklistActionMenu === item.id && (
-                              <ChecklistActionPopover
-                                anchor={checklistActionAnchor}
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => {
+                              <ChecklistActionPopover anchor={checklistActionAnchor} editLabel={label("แก้ไข")} deleteLabel={label("ลบ")} onEdit={() => {
                                     const itemCategory =
                                       data.masterCategories.find(
                                         (masterCategory) =>
@@ -1370,24 +1304,11 @@ export function TripWorkspace({
                                     setChecklistSheetOpen(true);
                                     setOpenChecklistActionMenu(null);
                                     setChecklistActionAnchor(null);
-                                  }}
-                                >
-                                  <Pencil size={15} />
-                                  {label("แก้ไข")}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="danger"
-                                  onClick={() => {
+                                  }} onDelete={() => {
                                     setDeleteTarget({ kind: "item", item });
                                     setOpenChecklistActionMenu(null);
                                     setChecklistActionAnchor(null);
-                                  }}
-                                >
-                                  <Trash2 size={15} />
-                                  {label("ลบ")}
-                                </button>
-                              </ChecklistActionPopover>
+                                  }} />
                             )}
                           </div>
                         </article>
@@ -1431,33 +1352,16 @@ export function TripWorkspace({
               </span>
             </div>
           </div>
-          <label className="document-search">
-            <Search size={18} aria-hidden="true" />
-            <input
-              type="search"
-              value={documentSearch}
-              onChange={(event) => setDocumentSearch(event.target.value)}
-              placeholder={label("ค้นหาเอกสารหรือชื่อไฟล์")}
-              aria-label={label("ค้นหาเอกสารหรือชื่อไฟล์")}
-            />
-            {documentSearch && (
-              <button
-                type="button"
-                onClick={() => setDocumentSearch("")}
-                aria-label={label("ล้างการค้นหา")}
-              >
-                <X size={16} />
-              </button>
-            )}
-          </label>
+          <SearchField className="document-search" value={documentSearch} onChange={setDocumentSearch} placeholder={label("ค้นหาเอกสารหรือชื่อไฟล์")} clearLabel={label("ล้างการค้นหา")} />
           <div className="document-list">
             {filteredDocuments.map((item) => (
               <article key={item.id}>
                 <button type="button" className="document-thumbnail" onClick={() => openDocument(item)} aria-label={label(`ดูไฟล์ ${item.title}`)} title={label("ดูไฟล์")}>
-                  {item.mime_type.startsWith("image/") ? <Image src={fileUrl(item)} alt={item.title} width={64} height={64} unoptimized /> : <FileText size={28} />}
+                  {item.mime_type.startsWith("image/") ? <Image src={previewUrl(item)} alt={item.title} width={64} height={64} unoptimized /> : item.mime_type==="application/pdf" ? <PdfThumbnail key={item.id+":"+offlineIds.includes(item.id)+":"+online} url={previewUrl(item)} bytes={item.file_size}/> : <FileText size={28} />}
                 </button>
                 <div className="document-list-copy">
                   <strong>{item.title}</strong>
+                  <small className="ux-document">{stagedIds.includes(item.id)?"ในเครื่อง · รอซิงก์":staleIds.includes(item.id)?(online?"ไฟล์ในเครื่องเป็นรุ่นเก่า · แตะดาวน์โหลดใหม่":"ออฟไลน์ · มีเฉพาะไฟล์รุ่นเก่า"):offlineIds.includes(item.id)?"✓ พร้อมออฟไลน์":"ยังไม่ได้เก็บออฟไลน์"} · {item.mime_type==="application/pdf"?"ดู PDF":"ดูตัวอย่าง"}</small>
                   <small>
                     {item.file_size === null ? label("ไม่ทราบขนาดไฟล์") : item.file_size < 1024 * 1024 ? `${(item.file_size / 1024).toFixed(1)} KB` : `${(item.file_size / 1024 / 1024).toFixed(2)} MB`} ·{" "}
                     {item.original_filename}
@@ -1472,7 +1376,7 @@ export function TripWorkspace({
                     })}
                   </small>}
                 </div>
-                <button
+                <OnlineButton disabled={stagedIds.includes(item.id)||busy===item.id} allowOffline={offlineIds.includes(item.id)}
                   type="button"
                   className={
                     offlineIds.includes(item.id) ? "offline-saved" : ""
@@ -1485,25 +1389,18 @@ export function TripWorkspace({
                   title={label(
                     offlineIds.includes(item.id)
                       ? "ลบออกจากออฟไลน์"
-                      : "เก็บไว้ออฟไลน์",
+                      : staleIds.includes(item.id)?"ดาวน์โหลดไฟล์ล่าสุด":"เก็บไว้ออฟไลน์",
                   )}
                 >
                   <Download size={16} />
-                </button>
+                </OnlineButton>
                 {item.source !== "trip-plan" && (data.role === "owner" || data.role === "admin") && (
-                  <button
-                    type="button"
-                    className="document-edit-button"
-                    onClick={() => {
+                  <EditButton type="button" className="document-edit-button" onClick={() => {
                       setError("");
                       setEditingDocument(item);
                       setEditingDocumentTitle(item.title);
                       setEditingDocumentFileName("");
-                    }}
-                    aria-label={label(`แก้ไข ${item.title}`)}
-                  >
-                    <Pencil size={16} />
-                  </button>
+                    }} aria-label={label(`แก้ไข ${item.title}`)} />
                 )}
               </article>
             ))}
@@ -1582,7 +1479,7 @@ export function TripWorkspace({
                         : undefined
                     }
                   >
-                    {!member.avatar_url && memberName.slice(0, 1)}
+                    {!member.avatar_url && <AnimalAvatar id={member.id} />}
                   </span>
                   <span>
                     <strong>{memberName}</strong>
@@ -1602,454 +1499,313 @@ export function TripWorkspace({
         </BottomSheet>
       )}
       {masterOpen && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setMasterOpen(false);
-          }}
+        <BottomSheet
+          className="checklist-master-sheet"
+          title={label("เลือกจาก Master")}
+          titleId="master-sheet-title"
+          subtitle={label("เลือกรายการที่ต้องการเพิ่มเข้าทริปนี้")}
+          onClose={() => setMasterOpen(false)}
+          closeLabel={label("ยกเลิก")}
+          headerActions={
+            <ToolbarLink
+              href={`/settings/checklists?returnTo=${encodeURIComponent(workspaceReturnTo)}`}
+              aria-label={label("จัดการ Master")}
+              title={label("จัดการ Master")}
+            >
+              <Pencil size={17} />
+            </ToolbarLink>
+          }
+          submitLabel={
+            <>
+              <Plus size={15} />
+              {label(`เพิ่ม ${selectedMaster.length} รายการเข้าทริป`)}
+            </>
+          }
+          submitDisabled={!selectedMaster.length || busy === "master"}
+          busy={busy === "master"}
+          onAction={importMaster}
         >
-          <section
-            className="modal checklist-master-sheet"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="master-sheet-title"
-          >
-            <div className="modal-head">
-              <div>
-                <h2 id="master-sheet-title">{label("เลือกจาก Master")}</h2>
-                <p>{label("เลือกรายการที่ต้องการเพิ่มเข้าทริปนี้")}</p>
-              </div>
-              <div className="modal-head-actions">
-                <a
-                  className="icon-btn"
-                  href={`/settings/checklists?returnTo=${encodeURIComponent(workspaceReturnTo)}`}
-                  aria-label={label("จัดการ Master")}
-                  title={label("จัดการ Master")}
+          <div className="master-picker">
+            {data.masterCategories.map((category, categoryIndex) => {
+              const available = availableMasterItemsByCategory.get(category.id) || [];
+              if (!available.length) return null;
+              const collapsed = collapsedMasterCategories.has(category.id);
+              const availableIds = available.map((item) => item.id);
+              const selectedCount = availableIds.filter((id) => selectedMaster.includes(id)).length;
+              const allSelected = selectedCount === availableIds.length;
+              return (
+                <section
+                  className={`master-picker-category checklist-tone-${categoryIndex % 4}`}
+                  key={category.id}
                 >
-                  <Pencil size={17} />
-                </a>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={() => setMasterOpen(false)}
-                  aria-label={label("ยกเลิก")}
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            </div>
-            <div className="master-picker">
-              {data.masterCategories.map((category, categoryIndex) => {
-                const available =
-                  availableMasterItemsByCategory.get(category.id) || [];
-                if (!available.length) return null;
-                const collapsed = collapsedMasterCategories.has(category.id);
-                const availableIds = available.map((item) => item.id);
-                const selectedCount = availableIds.filter((id) =>
-                  selectedMaster.includes(id),
-                ).length;
-                const allSelected = selectedCount === availableIds.length;
-                return (
-                  <section className={`master-picker-category checklist-tone-${categoryIndex % 4}`} key={category.id}>
-                    <button
-                      type="button"
-                      className="master-picker-toggle"
-                      onClick={() => toggleMasterCategory(category.id)}
-                      aria-expanded={!collapsed}
-                    >
-                      <i className="checklist-category-icon" aria-hidden="true">
-                        <ChecklistCategoryIcon
-                          iconKey={category.icon_key}
-                          categoryName={category.name}
-                          size={18}
+                  <button
+                    type="button"
+                    className="master-picker-toggle"
+                    onClick={() => toggleMasterCategory(category.id)}
+                    aria-expanded={!collapsed}
+                  >
+                    <i className="checklist-category-icon" aria-hidden="true">
+                      <ChecklistCategoryIcon
+                        iconKey={category.icon_key}
+                        categoryName={category.name}
+                        size={18}
+                      />
+                    </i>
+                    <span>
+                      <ChevronRight size={15} />
+                      <strong>{category.name}</strong>
+                    </span>
+                    <small>{label(`${available.length} รายการ`)}</small>
+                  </button>
+                  {!collapsed && (
+                    <div className="master-category-items">
+                      <label className="master-select-all">
+                        <input
+                          className="checklist-checkbox"
+                          type="checkbox"
+                          checked={allSelected}
+                          onChange={() =>
+                            setSelectedMaster((current) => {
+                              const next = new Set(current);
+                              if (allSelected) availableIds.forEach((id) => next.delete(id));
+                              else availableIds.forEach((id) => next.add(id));
+                              return [...next];
+                            })
+                          }
                         />
-                      </i>
-                      <span>
-                        <ChevronRight size={15} />
-                        <strong>{category.name}</strong>
-                      </span>
-                      <small>{label(`${available.length} รายการ`)}</small>
-                    </button>
-                    {!collapsed && (
-                      <div className="master-category-items">
-                        <label className="master-select-all">
+                        <strong>{label("เลือกทั้งหมด")}</strong>
+                        <small>
+                          {selectedCount}/{available.length}
+                        </small>
+                      </label>
+                      {available.map((item) => (
+                        <label key={item.id}>
                           <input
                             className="checklist-checkbox"
                             type="checkbox"
-                            checked={allSelected}
+                            checked={selectedMaster.includes(item.id)}
                             onChange={() =>
-                              setSelectedMaster((current) => {
-                                const next = new Set(current);
-                                if (allSelected)
-                                  availableIds.forEach((id) => next.delete(id));
-                                else availableIds.forEach((id) => next.add(id));
-                                return [...next];
-                              })
+                              setSelectedMaster((current) =>
+                                current.includes(item.id)
+                                  ? current.filter((id) => id !== item.id)
+                                  : [...current, item.id],
+                              )
                             }
                           />
-                          <strong>{label("เลือกทั้งหมด")}</strong>
-                          <small>
-                            {selectedCount}/{available.length}
-                          </small>
+                          <span>{item.title}</span>
                         </label>
-                        {available.map((item) => (
-                          <label key={item.id}>
-                            <input
-                              className="checklist-checkbox"
-                              type="checkbox"
-                              checked={selectedMaster.includes(item.id)}
-                              onChange={() =>
-                                setSelectedMaster((current) =>
-                                  current.includes(item.id)
-                                    ? current.filter((id) => id !== item.id)
-                                    : [...current, item.id],
-                                )
-                              }
-                            />
-                            <span>{item.title}</span>
-                          </label>
-                        ))}
-                      </div>
-                    )}
-                  </section>
-                );
-              })}
-              {!availableMasterItemsByCategory.size && (
-                <p className="workspace-empty">
-                  {label("เพิ่มรายการจาก Master ครบแล้ว")}
-                </p>
-              )}
-            </div>
-            {error && <p className="login-error">{label(error)}</p>}
-            <div className="modal-submit-actions">
-              <button
-                type="button"
-                className="primary-btn master-import-btn"
-                disabled={!selectedMaster.length || busy === "master"}
-                onClick={() => void importMaster()}
-              >
-                <Plus size={15} />
-                {label(`เพิ่ม ${selectedMaster.length} รายการเข้าทริป`)}
-              </button>
-            </div>
-          </section>
-        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+            {!availableMasterItemsByCategory.size && (
+              <p className="workspace-empty">{label("เพิ่มรายการจาก Master ครบแล้ว")}</p>
+            )}
+          </div>
+          {error && <p className="login-error">{label(error)}</p>}
+        </BottomSheet>
       )}
       {checklistSheetOpen && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setChecklistSheetOpen(false);
-              setEditingItemId(null);
-            }
+        <BottomSheet
+          className="checklist-add-sheet"
+          title={label(editingItem ? "แก้ไข Checklist" : "เพิ่ม Checklist")}
+          titleId="checklist-sheet-title"
+          subtitle={label(
+            editingItem ? "แก้ไขชื่อ หมวดหมู่ และผู้รับผิดชอบ" : "รายการที่เพิ่มเองจะบันทึกเข้า Master ของคุณด้วย",
+          )}
+          onClose={() => {
+            setChecklistSheetOpen(false);
+            setEditingItemId(null);
           }}
+          closeLabel={label("ยกเลิก")}
+          formRef={checklistFormRef}
+          onChange={checkChecklistChanges}
+          onSubmit={addChecklist}
+          submitLabel={label(
+            busy === (editingItem?.id || "checklist") ? "กำลังบันทึก…" : "บันทึก Checklist",
+          )}
+          submitDisabled={busy === (editingItem?.id || "checklist")}
+          onDelete={
+            editingItem ? () => setDeleteTarget({ kind: "item", item: editingItem }) : undefined
+          }
+          deleteDisabled={busy === editingItem?.id}
+          deleteLabel={label("ลบ Checklist นี้")}
         >
-          <form
-            ref={checklistFormRef}
-            className="modal checklist-add-sheet"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="checklist-sheet-title"
-            onChange={checkChecklistChanges}
-            onSubmit={(event) => guardSave(event, addChecklist)}
-          >
-            <div className="modal-head">
-              <div>
-                <h2 id="checklist-sheet-title">
-                  {label(editingItem ? "แก้ไข Checklist" : "เพิ่ม Checklist")}
-                </h2>
-                <p>
-                  {label(
-                    editingItem
-                      ? "แก้ไขชื่อ หมวดหมู่ และผู้รับผิดชอบ"
-                      : "รายการที่เพิ่มเองจะบันทึกเข้า Master ของคุณด้วย",
-                  )}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => {
-                  setChecklistSheetOpen(false);
-                  setEditingItemId(null);
-                }}
-                aria-label={label("ยกเลิก")}
-              >
-                <X size={18} />
-              </button>
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="trip-checklist-title">{label("ชื่อ Checklist")}</label>
+              <input
+                id="trip-checklist-title"
+                name="title"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder={label("พิมพ์ Checklist เอง (จะบันทึกเข้า Master ด้วย)")}
+                required
+                maxLength={240}
+              />
             </div>
-            <div className="form-grid">
+            <div className="form-row">
               <div className="field">
-                <label htmlFor="trip-checklist-title">
-                  {label("ชื่อ Checklist")}
-                </label>
-                <input
-                  id="trip-checklist-title"
-                  name="title"
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  placeholder={label(
-                    "พิมพ์ Checklist เอง (จะบันทึกเข้า Master ด้วย)",
-                  )}
+                <label htmlFor="trip-checklist-category">{label("หมวดหมู่")}</label>
+                <select
+                  id="trip-checklist-category"
+                  name="categoryId"
+                  value={categoryId}
+                  onChange={(event) => setCategoryId(event.target.value)}
                   required
-                  maxLength={240}
-                />
-              </div>
-              <div className="form-row">
-                <div className="field">
-                  <label htmlFor="trip-checklist-category">
-                    {label("หมวดหมู่")}
-                  </label>
-                  <select
-                    id="trip-checklist-category"
-                    name="categoryId"
-                    value={categoryId}
-                    onChange={(event) => setCategoryId(event.target.value)}
-                    required
-                  >
-                    <option value="">{label("เลือกหมวดหมู่")}</option>
-                    {data.masterCategories.map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.name}
-                      </option>
-                    ))}
-                    {sharedOnlyCategories.map((category) => (
-                      <option
-                        key={tripCategoryValue(category)}
-                        value={tripCategoryValue(category)}
-                      >
-                        {category}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label>{label("มอบหมายให้")}</label>
-                  <div className="new-checklist-assignees">
-                    <input type="hidden" name="assignee" value={assignee} />
-                    <button
-                      type="button"
-                      className={!assignee ? "active" : ""}
-                      onClick={() => {
-                        setAssignee("");
-                        checkChecklistChanges();
-                      }}
-                      aria-label={label("ยังไม่มอบหมาย")}
-                      title={label("ยังไม่มอบหมาย")}
-                    >
-                      <UserPlus size={16} />
-                    </button>
-                    {orderedMembers.map((member) => {
-                      const memberName =
-                        member.display_name || member.email || "Member";
-                      return (
-                        <button
-                          type="button"
-                          className={assignee === member.id ? "active" : ""}
-                          key={member.id}
-                          onClick={() => {
-                            setAssignee(member.id);
-                            checkChecklistChanges();
-                          }}
-                          aria-label={`${label("มอบหมายให้")} ${memberName}`}
-                          title={memberName}
-                          style={
-                            member.avatar_url
-                              ? {
-                                  backgroundImage: `url("${member.avatar_url}")`,
-                                }
-                              : undefined
-                          }
-                        >
-                          {!member.avatar_url && memberName.slice(0, 1)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
-            {error && <p className="login-error">{label(error)}</p>}
-            <div className="modal-submit-actions checklist-sheet-actions">
-              <button
-                className="primary-btn"
-                disabled={busy === (editingItem?.id || "checklist")}
-              >
-                {label(
-                  busy === (editingItem?.id || "checklist")
-                    ? "กำลังบันทึก…"
-                    : "บันทึก Checklist",
-                )}
-              </button>
-              {editingItem && (
-                <button
-                  type="button"
-                  className="delete-record-btn"
-                  onClick={() =>
-                    setDeleteTarget({ kind: "item", item: editingItem })
-                  }
-                  disabled={busy === editingItem.id}
-                  aria-label={label("ลบ Checklist นี้")}
-                  title={label("ลบ Checklist นี้")}
                 >
-                  <Trash2 size={18} />
-                </button>
-              )}
+                  <option value="">{label("เลือกหมวดหมู่")}</option>
+                  {data.masterCategories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                  {sharedOnlyCategories.map((category) => (
+                    <option key={tripCategoryValue(category)} value={tripCategoryValue(category)}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>{label("มอบหมายให้")}</label>
+                <div className="new-checklist-assignees">
+                  <input type="hidden" name="assignee" value={assignee} />
+                  <button
+                    type="button"
+                    className={!assignee ? "active" : ""}
+                    onClick={() => {
+                      setAssignee("");
+                      checkChecklistChanges();
+                    }}
+                    aria-label={label("ยังไม่มอบหมาย")}
+                    title={label("ยังไม่มอบหมาย")}
+                  >
+                    <UserPlus size={16} />
+                  </button>
+                  {orderedMembers.map((member) => {
+                    const memberName = member.display_name || member.email || "Member";
+                    return (
+                      <button
+                        type="button"
+                        className={assignee === member.id ? "active" : ""}
+                        key={member.id}
+                        onClick={() => {
+                          setAssignee(member.id);
+                          checkChecklistChanges();
+                        }}
+                        aria-label={`${label("มอบหมายให้")} ${memberName}`}
+                        title={memberName}
+                        style={
+                          member.avatar_url
+                            ? {
+                                backgroundImage: `url("${member.avatar_url}")`,
+                              }
+                            : undefined
+                        }
+                      >
+                        {!member.avatar_url && <AnimalAvatar id={member.id} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-          </form>
-        </div>
+          </div>
+          {error && <p className="login-error">{label(error)}</p>}
+        </BottomSheet>
       )}
       {editingDocument && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (
-              event.target === event.currentTarget &&
-              busy !== `document:${editingDocument.id}`
-            )
-              setEditingDocument(null);
-          }}
+        <BottomSheet
+          className="document-upload-sheet document-edit-sheet"
+          title={label("แก้ไขไฟล์")}
+          titleId="document-edit-title"
+          subtitle={label("แก้ชื่อหรือเลือกไฟล์ใหม่เพื่อแทนไฟล์เดิม")}
+          onClose={() => setEditingDocument(null)}
+          closeLabel={label("ยกเลิก")}
+          busy={busy === `document:${editingDocument.id}`}
+          formRef={documentEditFormRef}
+          onChange={checkDocumentEditChanges}
+          onSubmit={saveDocumentEdit}
+          submitLabel={label(busy === `document:${editingDocument.id}` ? "กำลังบันทึก…" : "บันทึก")}
+          submitDisabled={busy === `document:${editingDocument.id}`}
+          onDelete={() => setDeleteTarget({ kind: "document", item: editingDocument })}
+          deleteDisabled={busy === `document:${editingDocument.id}`}
+          deleteLabel={label("ลบไฟล์นี้")}
         >
-          <form
-            ref={documentEditFormRef}
-            className="modal document-upload-sheet document-edit-sheet"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="document-edit-title"
-            onChange={checkDocumentEditChanges}
-            onSubmit={(event) => guardSave(event, saveDocumentEdit)}
-          >
-            <div className="modal-head">
-              <div>
-                <h2 id="document-edit-title">{label("แก้ไขไฟล์")}</h2>
-                <p>{label("แก้ชื่อหรือเลือกไฟล์ใหม่เพื่อแทนไฟล์เดิม")}</p>
-              </div>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => setEditingDocument(null)}
-                disabled={busy === `document:${editingDocument.id}`}
-                aria-label={label("ยกเลิก")}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <DocumentFilePicker key={editingDocument.id} fileName={editingDocumentFileName} inputRef={editDocumentFileRef} onFileChange={file=>setEditingDocumentFileName(file?.name||"")} existingFile={{url:fileUrl(editingDocument),name:editingDocument.original_filename,mimeType:editingDocument.mime_type}} />
-            <div className="field">
-              <label htmlFor="document-edit-name">{label("ชื่อไฟล์")}</label>
-              <input
-                id="document-edit-name"
-                name="title"
-                value={editingDocumentTitle}
-                onChange={(event) =>
-                  setEditingDocumentTitle(event.target.value)
-                }
-                required
-                maxLength={180}
-              />
-            </div>
-            <small className="document-upload-note">
-              {label(
-                "รูปจะถูกลดขนาดอัตโนมัติก่อนอัปโหลด · PDF หรือรูปภาพได้ทุกขนาด",
-              )}
-            </small>
-            {error && <p className="login-error">{label(error)}</p>}
-            <div className="modal-submit-actions">
-              <button
-                className="primary-btn"
-                disabled={busy === `document:${editingDocument.id}`}
-              >
-                {label(
-                  busy === `document:${editingDocument.id}`
-                    ? "กำลังบันทึก…"
-                    : "บันทึก",
-                )}
-              </button>
-              <button
-                type="button"
-                className="delete-record-btn"
-                onClick={() =>
-                  setDeleteTarget({ kind: "document", item: editingDocument })
-                }
-                disabled={busy === `document:${editingDocument.id}`}
-                aria-label={label("ลบไฟล์นี้")}
-                title={label("ลบไฟล์นี้")}
-              >
-                <Trash2 size={18} />
-              </button>
-            </div>
-          </form>
-        </div>
+          <DocumentFilePicker
+            key={editingDocument.id}
+            fileName={editingDocumentFileName}
+            inputRef={editDocumentFileRef}
+            onFileChange={(file) => setEditingDocumentFileName(file?.name || "")}
+            existingFile={{
+              url: previewUrl(editingDocument),
+              name: editingDocument.original_filename,
+              mimeType: editingDocument.mime_type,
+            }}
+          />
+          <div className="field">
+            <label htmlFor="document-edit-name">{label("ชื่อไฟล์")}</label>
+            <input
+              id="document-edit-name"
+              name="title"
+              value={editingDocumentTitle}
+              onChange={(event) => setEditingDocumentTitle(event.target.value)}
+              required
+              maxLength={180}
+            />
+          </div>
+          <small className="document-upload-note">
+            {label("รูปจะถูกลดขนาดอัตโนมัติก่อนอัปโหลด · PDF หรือรูปภาพได้ทุกขนาด")}
+          </small>
+          {error && <p className="login-error">{label(error)}</p>}
+        </BottomSheet>
       )}
       {documentSheetOpen && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && busy !== "document")
-              setDocumentSheetOpen(false);
-          }}
+        <BottomSheet
+          className="document-upload-sheet"
+          title={label("เพิ่มไฟล์")}
+          titleId="document-upload-title"
+          subtitle={label("เก็บเอกสารสำคัญไว้ดูระหว่างทริป")}
+          onClose={() => setDocumentSheetOpen(false)}
+          closeLabel={label("ยกเลิก")}
+          busy={busy === "document"}
+          formRef={documentCreateFormRef}
+          onChange={checkDocumentCreateChanges}
+          onSubmit={uploadDocument}
+          submitLabel={
+            <>
+              <Upload size={16} />
+              {label(busy === "document" ? "กำลังอัปโหลด…" : "อัปโหลดไฟล์")}
+            </>
+          }
+          submitDisabled={busy === "document"}
         >
-          <form
-            ref={documentCreateFormRef}
-            className="modal document-upload-sheet"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="document-upload-title"
-            onChange={checkDocumentCreateChanges}
-            onSubmit={(event) => guardSave(event, uploadDocument)}
-          >
-            <div className="modal-head">
-              <div>
-                <h2 id="document-upload-title">{label("เพิ่มไฟล์")}</h2>
-                <p>{label("เก็บเอกสารสำคัญไว้ดูระหว่างทริป")}</p>
-              </div>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => setDocumentSheetOpen(false)}
-                disabled={busy === "document"}
-                aria-label={label("ยกเลิก")}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <DocumentFilePicker fileName={documentFileName} inputRef={fileRef} onFileChange={file=>setDocumentFileName(file?.name||"")} required />
-            <div className="field">
-              <label htmlFor="document-title-input">{label("ชื่อไฟล์")}</label>
-              <input
-                id="document-title-input"
-                name="title"
-                value={documentTitle}
-                onChange={(event) => setDocumentTitle(event.target.value)}
-                placeholder={label("เช่น ใบจองโรงแรม")}
-                required
-                maxLength={160}
-              />
-            </div>
-            <small className="document-upload-note">
-              {label(
-                "รูปจะถูกลดขนาดอัตโนมัติก่อนอัปโหลด · PDF หรือรูปภาพได้ทุกขนาด · เลือกเก็บออฟไลน์ภายหลังได้",
-              )}
-            </small>
-            {error && <p className="login-error">{label(error)}</p>}
-            <div className="modal-submit-actions">
-              <button
-                className="primary-btn document-upload-submit"
-                disabled={busy === "document"}
-              >
-                <Upload size={16} />
-                {label(
-                  busy === "document" ? "กำลังอัปโหลด…" : "อัปโหลดไฟล์",
-                )}
-              </button>
-            </div>
-          </form>
-        </div>
+          <DocumentFilePicker
+            fileName={documentFileName}
+            inputRef={fileRef}
+            onFileChange={(file) => setDocumentFileName(file?.name || "")}
+            required
+          />
+          <div className="field">
+            <label htmlFor="document-title-input">{label("ชื่อไฟล์")}</label>
+            <input
+              id="document-title-input"
+              name="title"
+              value={documentTitle}
+              onChange={(event) => setDocumentTitle(event.target.value)}
+              placeholder={label("เช่น ใบจองโรงแรม")}
+              required
+              maxLength={160}
+            />
+          </div>
+          <small className="document-upload-note">
+            {label("รูปจะถูกลดขนาดอัตโนมัติก่อนอัปโหลด · PDF หรือรูปภาพได้ทุกขนาด · เลือกเก็บออฟไลน์ภายหลังได้")}
+          </small>
+          {error && <p className="login-error">{label(error)}</p>}
+        </BottomSheet>
       )}
       {error && (checklistSheetOpen || documentSheetOpen || Boolean(editingDocument)) && (
         <FormErrorDialog
@@ -2059,62 +1815,29 @@ export function TripWorkspace({
         />
       )}
       {deleteTarget && typeof document !== "undefined" && createPortal(
-        <div
-          className="confirm-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !busy)
-              setDeleteTarget(null);
-          }}
-        >
-          <div
-            className="confirm-dialog"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="workspace-delete-title"
-          >
-            <span className="confirm-icon">
-              <AlertTriangle size={22} />
-            </span>
-            <h2 id="workspace-delete-title">{label("ยืนยันการลบ")}</h2>
-            <p>
-              {label(
-                deleteTarget.kind === "item"
-                  ? `ลบ “${deleteTarget.item.title}” ออกจาก Checklist?`
-                  : deleteTarget.kind === "document"
-                    ? `ลบไฟล์ “${deleteTarget.item.title}” ออกจากทริปนี้?`
-                    : `ลบหมวด “${deleteTarget.category}” และ ${deleteTarget.items.length} รายการออกจากทริปนี้?`,
-              )}
-            </p>
-            <div className="confirm-actions">
-              <button
-                type="button"
-                className="confirm-cancel"
-                onClick={() => setDeleteTarget(null)}
-                disabled={Boolean(busy)}
-              >
-                {label("ยกเลิก")}
-              </button>
-              <button
-                type="button"
-                className="confirm-delete"
-                onClick={() =>
-                  deleteTarget.kind === "item"
-                    ? void deleteChecklist(deleteTarget.item)
-                    : deleteTarget.kind === "document"
-                      ? void deleteDocument(deleteTarget.item)
-                      : void deleteChecklistCategory(
-                          deleteTarget.category,
-                          deleteTarget.items,
-                        )
-                }
-                disabled={Boolean(busy)}
-              >
-                {label(busy ? "กำลังลบ…" : "ลบ")}
-              </button>
-            </div>
-          </div>
-        </div>,
+        <DecisionDialog
+          heading={label("ยืนยันการลบ")}
+          description={label(
+            deleteTarget.kind === "item"
+              ? `ลบ “${deleteTarget.item.title}” ออกจาก Checklist?`
+              : deleteTarget.kind === "document"
+                ? `ลบไฟล์ “${deleteTarget.item.title}” ออกจากทริปนี้?`
+                : `ลบหมวด “${deleteTarget.category}” และ ${deleteTarget.items.length} รายการออกจากทริปนี้?`,
+          )}
+          icon={<AlertTriangle size={22} />}
+          titleId="workspace-delete-title"
+          cancelLabel={label("ยกเลิก")}
+          onCancel={() => setDeleteTarget(null)}
+          confirmLabel={label(busy ? "กำลังลบ…" : "ลบ")}
+          onConfirm={() =>
+            deleteTarget.kind === "item"
+              ? void deleteChecklist(deleteTarget.item)
+              : deleteTarget.kind === "document"
+                ? void deleteDocument(deleteTarget.item)
+                : void deleteChecklistCategory(deleteTarget.category, deleteTarget.items)
+          }
+          disabled={Boolean(busy)}
+        />,
         document.body,
       )}
     </section>

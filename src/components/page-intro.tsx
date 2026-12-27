@@ -23,7 +23,6 @@ export function PageIntro({
           {subtitleIcon}
         </p>
       </div>
-      <span className="page-intro-note" aria-hidden="true">Good trips<br />happier us ♡</span>
     </section>
   );
 }

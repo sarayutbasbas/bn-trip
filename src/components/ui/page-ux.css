@@ -1,0 +1,140 @@
+.ux-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-block: var(--space-2);
+  font-size: var(--detail-size);
+  overflow-wrap: anywhere;
+}
+.ux-row :is(button, a),
+.ux-details summary,
+.ux-area {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--button-radius);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font: inherit;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ux-row button[aria-pressed="true"],
+.ux-next {
+  background: #b84410;
+  color: white;
+}
+.ux-next {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-right: 6px;
+}
+.ux-row :disabled {
+  opacity: 0.58;
+}
+.ux-heading {
+  font-size: var(--section-size);
+  margin: 16px 0 4px;
+  color: var(--ink);
+}
+.ux-meter,
+.ux-area {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  accent-color: var(--orange);
+}
+.ux-meter {
+  height: 8px;
+}
+.ux-details summary {
+  justify-content: space-between;
+  font-size: var(--item-size);
+}
+.ux-details summary::after {
+  content: "+";
+}
+.ux-details[open] summary::after {
+  content: "−";
+}
+.ux-boarding {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--orange) 13%, transparent);
+  border-radius: 12px;
+  padding: 8px;
+}
+.ux-boarding small {
+  display: block;
+  font-weight: 400;
+}
+.flight-page .flight-airport-block > b {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.document-list-copy .ux-document {
+  display: block;
+  white-space: normal;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.trip-grouping {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.trip-grouping button {
+  padding: 0;
+  background: transparent;
+  min-height: var(--control-size);
+  color: var(--muted);
+}
+.trip-grouping button span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  background: var(--surface-2);
+  font-size: var(--detail-size);
+  font-weight: 600;
+  border-radius: var(--button-radius);
+}
+.trip-grouping [aria-pressed=true] span {
+  background: linear-gradient(110deg,#c84a09,#df610f);
+  color: white;
+}
+.trip-directory-divider {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.trip-directory-divider span { flex: 1; height: 1px; background: var(--line); }
+.trip-directory-divider h2 { margin: 0; font-size: var(--item-size); }
+
+/* Shared travel illustrations. Keep the foreground legible at either contrast. */
+:is(.is-orange,.is-budget,.dashboard-quick-actions > :first-child,.trip-grouping button:first-child,.status-all,.trip-directory-filter-toggle) {
+  --tint: #ff995e;
+}
+:is(.is-mint,.is-spent,.dashboard-quick-actions > :nth-child(2),.trip-grouping button:nth-child(2),.status-past,.status-international) {
+  --tint: #36c4ae;
+}
+:is(.is-pink,.dashboard-quick-actions > :nth-child(3),.status-favorite) {
+  --tint: #fb82a4;
+}
+:is(.is-blue,.is-remaining,.trip-grouping button:nth-child(3),.status-upcoming,.status-domestic) {
+  --tint: #75a6ff;
+}
+nav.status-filter button { padding-block: 6px; }
+.status-filter button:not(.active) { color:var(--ink); }
+
+.trip-grouping { gap:var(--space-2); margin-bottom:var(--space-2); }

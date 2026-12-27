@@ -55,7 +55,7 @@ export async function GET(
   const documentsPromise =
     tab === "documents"
       ? query(
-      `SELECT document.id,document.trip_id,document.title,document.original_filename,document.mime_type,document.file_size,document.created_at,
+      `SELECT document.id,document.updated_at,document.itinerary_id,document.trip_id,document.title,document.original_filename,document.mime_type,document.file_size,document.created_at,
       uploader.display_name AS uploaded_by_name
       FROM trip_documents document LEFT JOIN users uploader ON uploader.id=document.uploaded_by
       WHERE document.trip_id=$1 ORDER BY document.created_at DESC`,

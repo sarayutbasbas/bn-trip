@@ -3,6 +3,16 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
+FROM deps AS frontend
+COPY . .
+RUN npm run build:frontend
+USER node
+CMD ["node_modules/.bin/vite", "preview", "--configLoader", "native", "--config", "frontend/vite.config.mjs"]
+
+FROM nginx:1.27-alpine AS web
+COPY --from=frontend /app/dist/ /usr/share/nginx/html/
+COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
+
 FROM node:24-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules

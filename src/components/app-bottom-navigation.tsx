@@ -1,4 +1,7 @@
 "use client";
+import { AnimalAvatar } from "./ui/animal-avatar";
+import { haptic } from "@/src/lib/native-motion";
+import { gestureAxis, longPressMs, onGestureInterrupted } from "@/src/lib/gestures";
 
 import {
   useCallback,
@@ -15,17 +18,16 @@ import Image from "next/image";
 import { ACCOUNT_UPDATED_EVENT, getCurrentAccount } from "@/src/lib/client-account";
 import {
   attachCodepenNavGlass,
-  attachCodepenSwitcherGlass,
 } from "@/src/lib/codepen-switcher-glass";
 
-const NAV_VISIBLE_PATHS = new Set([
-  "/", "/trips", "/settings", "/analytics", "/trip-ideas",
-]);
+import { MAIN_TABS, LAST_TAB_COOKIE } from "@/src/lib/main-tabs";
 
 
-export function AppBottomNavigation() {
+export function AppBottomNavigation({ visiblePath }: { visiblePath?: string }) {
   const router = useRouter();
-  const pathname = usePathname();
+  const routePath = usePathname();
+  // Keep the bar and its layout padding on the screen being displayed.
+  const pathname = visiblePath ?? routePath;
   const [profile, setProfile] = useState<Awaited<ReturnType<typeof getCurrentAccount>> | null>(null);
   useEffect(() => {
     let active = true;
@@ -38,20 +40,20 @@ export function AppBottomNavigation() {
   const navRef = useRef<HTMLDivElement | null>(null);
   const indicatorRef = useRef<HTMLSpanElement | null>(null);
   const navGlassRef = useRef<ReturnType<typeof attachCodepenNavGlass> | null>(null);
-  const indicatorGlassRef = useRef<ReturnType<typeof attachCodepenSwitcherGlass> | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const activeIndexRef = useRef(0);
   const positionedRef = useRef(false);
   const navWasVisibleRef = useRef(false);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressClickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const passingAnimationRef = useRef<number | null>(null);
   const themeRebuildFrameRef = useRef<number | null>(null);
   const usePassingBlurRef = useRef(false);
   const suppressClickRef = useRef(false);
   const pointerAbortRef = useRef<AbortController | null>(null);
   const dragRef = useRef({
     pointerId: null as number | null,
+    axis: null as ReturnType<typeof gestureAxis>,
+    started: 0,
     pressX: 0,
     pressY: 0,
     pressWidth: 0,
@@ -67,7 +69,7 @@ export function AppBottomNavigation() {
     { label: "ฉัน", href: "/settings", icon: "profile" as const, active: pathname.startsWith("/settings") },
   ], [pathname]);
   const activeIndex = Math.max(0, items.findIndex((item) => item.active));
-  const navVisible = NAV_VISIBLE_PATHS.has(pathname);
+  const navVisible = MAIN_TABS.has(pathname);
   const [pendingIndex, setPendingIndex] = useState<number | null>(null);
   const visualIndex = pendingIndex ?? activeIndex;
 
@@ -87,9 +89,7 @@ export function AppBottomNavigation() {
     const indicator = indicatorRef.current;
     const metrics = itemMetrics(index);
     if (!indicator || !metrics) return 0;
-    const currentLeft = Number.parseFloat(indicator.style.left) || indicator.offsetLeft;
-    const distance = Math.abs(metrics.left - currentLeft) / Math.max(1, metrics.width);
-    const duration = Math.round(Math.min(780, 330 + distance * 125));
+    const duration = 140;
     indicator.style.setProperty("--nav-slide-duration", `${duration}ms`);
     if (!animate) indicator.style.transition = "none";
     else indicator.style.removeProperty("transition");
@@ -123,20 +123,7 @@ export function AppBottomNavigation() {
     });
   }, []);
 
-  const animatePassingItems = useCallback((targetIndex: number, duration: number) => {
-    if (passingAnimationRef.current !== null) cancelAnimationFrame(passingAnimationRef.current);
-    const started = performance.now();
-    const frame = (now: number) => {
-      paintPassingItems(targetIndex);
-      if (now - started < duration) passingAnimationRef.current = requestAnimationFrame(frame);
-      else passingAnimationRef.current = null;
-    };
-    passingAnimationRef.current = requestAnimationFrame(frame);
-  }, [paintPassingItems]);
-
   const clearPassingItems = useCallback(() => {
-    if (passingAnimationRef.current !== null) cancelAnimationFrame(passingAnimationRef.current);
-    passingAnimationRef.current = null;
     itemRefs.current.forEach((item) => {
       if (!item) return;
       item.style.filter = "";
@@ -178,42 +165,33 @@ export function AppBottomNavigation() {
     nav.style.setProperty("--ga", String(alpha));
   }, [toLocalX]);
 
-  const ensureIndicatorGlass = useCallback(() => {
-    if (!indicatorGlassRef.current && indicatorRef.current) {
-      indicatorGlassRef.current = attachCodepenSwitcherGlass(indicatorRef.current);
-    }
-    indicatorGlassRef.current?.rebuild();
-  }, []);
-
   const clearInteraction = useCallback(() => {
     navWrapRef.current?.classList.remove("engaged");
     navRef.current?.classList.remove("dragging");
     navRef.current?.style.setProperty("--ga", "0");
     indicatorRef.current?.classList.remove("interacting", "is-jumping");
-    indicatorGlassRef.current?.destroy();
-    indicatorGlassRef.current = null;
     clearPassingItems();
   }, [clearPassingItems]);
 
   const finishNavigation = useCallback((index: number, href: string) => {
     if (settleTimer.current) clearTimeout(settleTimer.current);
     setPendingIndex(index);
-    ensureIndicatorGlass();
     navWrapRef.current?.classList.remove("engaged");
     navRef.current?.classList.remove("dragging");
     indicatorRef.current?.classList.remove("interacting", "is-jumping");
     const duration = positionIndicator(index, true);
-    paintPassingItems(index);
-    animatePassingItems(index, duration + 80);
     if (href !== pathname) {
       document.documentElement.classList.add("app-route-pending");
       router.push(href);
+    } else {
+      haptic(6);
+      window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     }
     settleTimer.current = setTimeout(() => {
       setPendingIndex(null);
       clearInteraction();
     }, duration + 20);
-  }, [animatePassingItems, clearInteraction, ensureIndicatorGlass, paintPassingItems, pathname, positionIndicator, router]);
+  }, [clearInteraction, pathname, positionIndicator, router]);
 
   const endPointerInteraction = useCallback((navigate: boolean) => {
     const state = dragRef.current;
@@ -223,12 +201,15 @@ export function AppBottomNavigation() {
     state.dragging = false;
     pointerAbortRef.current?.abort();
     pointerAbortRef.current = null;
-    if (navigate && selected) {
+    if (navigate) {
       suppressClickRef.current = true;
       if (suppressClickTimer.current) clearTimeout(suppressClickTimer.current);
       suppressClickTimer.current = setTimeout(() => { suppressClickRef.current = false; }, 120);
-      finishNavigation(selectedIndex, selected.href);
-      return;
+      if (selected && state.axis !== "vertical" &&
+          (state.axis === "horizontal" || performance.now() - state.started < longPressMs)) {
+        finishNavigation(selectedIndex, selected.href);
+        return;
+      }
     }
     setPendingIndex(null);
     positionIndicator(activeIndexRef.current, true);
@@ -240,7 +221,9 @@ export function AppBottomNavigation() {
     if (event.pointerId !== state.pointerId) return;
     const deltaX = Math.abs(event.clientX - state.pressX);
     const deltaY = Math.abs(event.clientY - state.pressY);
-    if (!state.dragging && (deltaX > 6 || deltaY > 6)) {
+    state.axis ??= gestureAxis(deltaX, deltaY);
+    if (state.axis === "vertical") { setPendingIndex(null); return; }
+    if (!state.dragging && state.axis === "horizontal") {
       state.dragging = true;
       navRef.current?.classList.add("dragging");
     }
@@ -271,9 +254,12 @@ export function AppBottomNavigation() {
   const handlePointerDown = (index: number, event: ReactPointerEvent<HTMLButtonElement>) => {
     if (!event.isPrimary || event.button !== 0 || dragRef.current.pointerId !== null) return;
     event.preventDefault();
+    setPendingIndex(index);
     const metrics = itemMetrics(index);
     dragRef.current = {
       pointerId: event.pointerId,
+      axis: null,
+      started: performance.now(),
       pressX: event.clientX,
       pressY: event.clientY,
       pressWidth: metrics?.width || 0,
@@ -281,9 +267,6 @@ export function AppBottomNavigation() {
       dragging: false,
     };
     if (settleTimer.current) clearTimeout(settleTimer.current);
-    ensureIndicatorGlass();
-    paintPassingItems(index);
-    setGlow(event.clientX, event.clientY, 0.24);
     pointerAbortRef.current?.abort();
     const pointerAbort = new AbortController();
     pointerAbortRef.current = pointerAbort;
@@ -292,6 +275,15 @@ export function AppBottomNavigation() {
     window.addEventListener("pointercancel", handlePointerCancel, { signal: pointerAbort.signal });
   };
 
+  useEffect(() => onGestureInterrupted(() => {
+    pointerAbortRef.current?.abort();
+    dragRef.current.pointerId = null;
+    dragRef.current.dragging = false;
+    suppressClickRef.current = false;
+    setPendingIndex(null);
+    clearInteraction();
+    if (!document.hidden) positionIndicator(activeIndexRef.current, false);
+  }), [clearInteraction, positionIndicator]);
   useEffect(() => { activeIndexRef.current = activeIndex; }, [activeIndex]);
 
   useEffect(() => {
@@ -299,11 +291,40 @@ export function AppBottomNavigation() {
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => ["/", "/trips", "/trip-ideas", "/analytics", "/settings"].forEach((href) => {
-      if (href !== pathname) router.prefetch(href);
-    }), 160);
-    return () => clearTimeout(timer);
-  }, [pathname, router]);
+    if (!profile || !navVisible) return;
+    const standalone = matchMedia("(display-mode: standalone)").matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone;
+    if (standalone) {
+      document.cookie = LAST_TAB_COOKIE + "=" + pathname + "; Path=/; Max-Age=2592000; SameSite=Lax";
+    }
+  }, [profile, navVisible, pathname]);
+
+  useEffect(() => {
+    if (!profile || !navVisible) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData) return;
+    let timer: number;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!navigator.onLine || document.hidden) return;
+      const remaining = ["/trips", "/trip-ideas", "/", "/analytics", "/settings"];
+      const warmNext = () => {
+        if (!navigator.onLine || document.hidden) return;
+        const href = remaining.shift();
+        if (href && href !== location.pathname) router.prefetch(href);
+        if (remaining.length) timer = window.setTimeout(warmNext, 450);
+      };
+      timer = window.setTimeout(warmNext, 1800);
+    };
+    schedule();
+    window.addEventListener("online", schedule);
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", schedule);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [profile, navVisible, router, pathname]);
 
   useEffect(() => {
     const nav = navWrapRef.current;
@@ -318,7 +339,6 @@ export function AppBottomNavigation() {
       if (themeRebuildFrameRef.current !== null) cancelAnimationFrame(themeRebuildFrameRef.current);
       themeRebuildFrameRef.current = requestAnimationFrame(() => {
         navGlassRef.current?.rebuild();
-        indicatorGlassRef.current?.rebuild();
         themeRebuildFrameRef.current = null;
       });
     };
@@ -339,7 +359,6 @@ export function AppBottomNavigation() {
     const frame = requestAnimationFrame(() => {
       positionIndicator(visualIndex, positionedRef.current);
       positionedRef.current = true;
-      navGlassRef.current?.rebuild();
     });
     const handleResize = () => {
       positionIndicator(visualIndex, false);
@@ -402,7 +421,7 @@ export function AppBottomNavigation() {
             <button
               key={href}
               type="button"
-              className={`app-bottom-navigation-item${visuallyActive ? " is-active" : ""}`}
+              className={`app-bottom-navigation-item${icon === "trip" ? " nav-trips" : ""}${visuallyActive ? " is-active" : ""}`}
               aria-label={label}
               aria-current={active ? "page" : undefined}
               ref={(node) => { itemRefs.current[index] = node; }}
@@ -416,7 +435,7 @@ export function AppBottomNavigation() {
               <span className="app-bottom-navigation-content" aria-hidden="true">
                 {icon === "profile" ? <span className="nav-profile-avatar">{profile?.avatar_url
                   ? <Image src={profile.avatar_url} alt="" width={30} height={30} unoptimized />
-                  : <NavIcon className="ios-icon" name="profile" filled={false} />}</span>
+                  : <AnimalAvatar id={profile?.id || "profile"} />}</span>
                   : <NavIcon className="ios-icon" name={icon} filled={visuallyActive} />}
                 <span className="app-bottom-navigation-label">{label}</span>
               </span>

@@ -738,6 +738,21 @@ const migrations = [
     )`,
     "CREATE INDEX IF NOT EXISTS trip_contents_trip_order_idx ON trip_contents(trip_id,sort_order,created_at)",
   ] },
+  { version: 61, statements: [
+    `CREATE TABLE IF NOT EXISTS offline_receipts (
+      user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      operation_id UUID NOT NULL,
+      entity_id UUID NOT NULL,
+      revision TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY(user_id,operation_id)
+    )`,
+  ] },
+  { version: 62, statements: [
+    "ALTER TABLE trip_documents ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now()",
+    "ALTER TABLE offline_receipts ADD COLUMN IF NOT EXISTS media_url TEXT",
+  ] },
+  { version: 63, statements: ["ALTER TABLE offline_receipts ADD COLUMN IF NOT EXISTS resource_version TEXT"] },
 ] as const;
 
 let migrationPromise: Promise<void> | null = null;

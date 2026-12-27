@@ -1,6 +1,6 @@
 {
   "name": "routerao",
-  "version": "0.1.0",
+  "version": "0.1.46",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -14,7 +14,10 @@
     "restore": "zsh scripts/restore-bn-trip.sh",
     "db:generate": "drizzle-kit generate",
     "db:setup:cloud": "node scripts/setup-cloud-db.mjs",
-    "db:migrate:data": "node scripts/migrate-postgres-data.mjs"
+    "db:migrate:data": "node scripts/migrate-postgres-data.mjs",
+    "build:frontend": "vite build --config frontend/vite.config.mjs && node frontend/service-worker.mjs",
+    "update:docker": "npm version patch --no-git-tag-version --ignore-scripts && docker compose build app && docker compose up -d --no-build --no-deps --wait app",
+    "test:release": "node scripts/release-check.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "^5.3.0",
@@ -22,7 +25,6 @@
     "@liqui-design/glass": "^0.3.0",
     "@types/pg": "^8.21.0",
     "@vercel/blob": "^2.8.0",
-    "@vuvandinh203/react-flipbook": "1.0.2",
     "drizzle-orm": "0.45.2",
     "exceljs": "^4.4.0",
     "jose": "^6.2.8",
@@ -44,7 +46,8 @@
     "eslint": "9.39.4",
     "eslint-config-next": "16.2.6",
     "tailwindcss": "4.2.1",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vite": "^7.3.8"
   },
   "type": "module"
 }

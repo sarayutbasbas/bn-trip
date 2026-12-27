@@ -1,11 +1,16 @@
 "use client";
-
-import Link from "next/link";
+import "./checklist-master-page.css";
+import { SearchField } from "./ui/search-field";
+import { Toast } from "./ui/toast";
+import { AddButton, BackButton, ClearButton, MoreButton } from "@/src/components/ui/buttons";
+import { DecisionDialog } from "@/src/components/decision-dialog";
+import { useOfflineFilterReset } from "@/src/components/online-controls";
+import {useEditorDraft,useReopenDraft} from "./editor-draft";
 import { ChecklistBulkDelete, ChecklistSelectionBox, useChecklistSelection } from "@/src/components/checklist-bulk-delete";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useFormDirty } from "@/src/components/use-form-dirty";
-import { BlockingSaveOverlay, useBlockingSubmit } from "@/src/components/bottom-sheet";
+import { BottomSheet } from "@/src/components/bottom-sheet";
 import { TripSectionHeading } from "@/src/components/trip-section-heading";
 import {
   invalidateClientResourcesContaining,
@@ -21,19 +26,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Check,
-  ChevronRight,
-  ListChecks,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-  X,
-} from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, ListChecks } from "lucide-react";
 import { ChecklistCategoryIcon, ChecklistCategoryIconPicker } from "@/src/components/checklist-category-icon";
 import { ChecklistActionPopover } from "@/src/components/checklist-action-popover";
 import { FormErrorDialog } from "@/src/components/form-error-dialog";
@@ -62,7 +55,6 @@ export function ChecklistMasterPage({
   demo?: boolean;
   returnTo?: string;
 }) {
-  const { saving: saveInFlight, guard: guardSave } = useBlockingSubmit();
   const router = useRouter();
   const selection = useChecklistSelection();
   const cachedMaster = peekClientResource<MasterPayload>(
@@ -76,6 +68,9 @@ export function ChecklistMasterPage({
   );
   const [open, setOpen] = useState<string[]>([]);
   const [search, setSearch] = useState("");
+  useOfflineFilterReset(() => {
+    setSearch("");
+  });
   const [editingCategory, setEditingCategory] = useState<{
     id: string;
     value: string;
@@ -152,13 +147,6 @@ export function ChecklistMasterPage({
     };
   }, []);
 
-  useEffect(() => {
-    if (!itemSheetOpen && !deleteTarget) return;
-    const root = document.documentElement;
-    root.classList.add(itemSheetOpen ? "sheet-open" : "confirm-open");
-    return () => root.classList.remove("sheet-open", "confirm-open");
-  }, [itemSheetOpen, deleteTarget]);
-
   useEffect(
     () => () => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -182,13 +170,28 @@ export function ChecklistMasterPage({
     return () => document.removeEventListener("pointerdown", close);
   }, [openActionMenu]);
 
-  function notify(value: string) {
+  const [undo,setUndo]=useState<Item|null>(null);
+  const restoring=useRef(false);
+  async function restoreItem(item:Item){
+    if(restoring.current)return;
+    restoring.current=true;
+    try{
+      await api("/api/checklist-master",{method:"POST",body:JSON.stringify({kind:"item",categoryId:item.category_id,title:item.title})});
+      invalidateClientResourcesContaining(":workspace:checklist");
+      notify("คืนรายการแล้ว");
+      await load();
+    } catch(reason){
+      setError(reason instanceof Error ? reason.message : "คืนรายการไม่สำเร็จ");
+    } finally {restoring.current=false;}
+  }
+  function notify(value: string, removed?: Item) {
+    setUndo(removed??null);
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToast(value);
     toastTimer.current = setTimeout(() => {
       setToast("");
       toastTimer.current = null;
-    }, 2200);
+    }, removed ? 6000 : 2200);
   }
 
   function closeItemSheet() {
@@ -200,6 +203,21 @@ export function ChecklistMasterPage({
     setError("");
   }
 
+  useReopenDraft("category",editingCategory?.id,id=>{
+    const category=categories.find(c=>c.id===id);
+    if(demo||!category)return false;
+    setEditingCategory({id,value:category.name,iconKey:normalizeChecklistCategoryIcon(category.icon_key,category.name)});
+    return true;
+  });
+  useEditorDraft("category",editingCategory?.id,".master-category-name-input",{editingCategory},saved=>setEditingCategory(saved.editingCategory));
+  const draftItem=itemSheetOpen?editingItemId||"new":undefined;
+  useReopenDraft("master",draftItem,id=>{
+    if(demo)return false;
+    const item=items.find(x=>x.id===id);
+    if(id==="new")openNewItem();else if(item)openEditItem(item);else return false;
+    return true;
+  });
+  useEditorDraft("master",draftItem,"form.master-item-sheet",{itemTitle,itemCategoryId,newCategoryName,newCategoryIcon},saved=>{setItemTitle(saved.itemTitle);setItemCategoryId(saved.itemCategoryId);setNewCategoryName(saved.newCategoryName);setNewCategoryIcon(saved.newCategoryIcon);});
   function openNewItem() {
     setEditingItemId(null);
     setItemTitle("");
@@ -315,7 +333,7 @@ export function ChecklistMasterPage({
       if (target.kind === "category" && editingCategory?.id === target.id)
         setEditingCategory(null);
       await load();
-      notify(target.kind === "category" ? "ลบหมวดหมู่แล้ว" : "ลบ Checklist แล้ว");
+      notify(target.kind === "category" ? "ลบหมวดหมู่แล้ว" : "ลบ Checklist แล้ว",target.kind==="item"?items.find(item=>item.id===target.id):undefined);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "ลบไม่สำเร็จ");
     } finally {
@@ -359,41 +377,22 @@ export function ChecklistMasterPage({
 
   return (
     <div className="app-shell flow-shell dashboard-page-shell master-page-shell">
-      <BlockingSaveOverlay visible={saveInFlight} />
-      {toast && (
-        <div className="toast toast-success" role="status" aria-live="polite">
-          <Check size={16} />
-          {toast}
-        </div>
-      )}
+      {toast && <Toast onUndo={undo?()=>void restoreItem(undo):undefined}>{toast}</Toast>}
       <main>
         <div className="screen master-screen">
-          <Link className="master-detail-back" href={returnTo} aria-label="กลับหน้าก่อนหน้า" title="กลับหน้าก่อนหน้า">
-            <ArrowLeft size={21} />
-          </Link>
+          <BackButton className="master-detail-back" href={returnTo} aria-label="กลับหน้าก่อนหน้า" title="กลับหน้าก่อนหน้า" />
           <TripSectionHeading
             className="master-detail-heading"
             title="Checklist"
             subtitle="เตรียมสิ่งที่ต้องทำและของที่ต้องใช้ให้พร้อมก่อนเดินทาง"
             actions={
-              <button type="button" className="trip-section-add" onClick={openNewItem} aria-label="เพิ่ม Checklist" title="เพิ่ม Checklist">
-                <Plus size={21} />
-                <span>เพิ่ม Checklist</span>
-              </button>
+              <AddButton type="button" onClick={openNewItem} aria-label="เพิ่ม Checklist" title="เพิ่ม Checklist"><span>เพิ่ม Checklist</span></AddButton>
             }
           />
           {error && !itemSheetOpen && (
             <p className="workspace-error">{error}</p>
           )}
-          <label className="master-search">
-            <Search size={17} />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="ค้นหาหมวดหมู่หรือรายการ"
-            />
-          </label>
+          <SearchField className="master-search" value={search} onChange={setSearch} placeholder="ค้นหาหมวดหมู่หรือรายการ" />
           {!demo && <ChecklistBulkDelete selection={selection} scope="master" allIds={items.map(item => item.id)} visibleIds={[...masterView.items.values()].flat().map(item => item.id)} itemUrl={id => `/api/checklist-master/items/${id}`} onStart={() => { setOpenActionMenu(null); setEditingCategory(null); }} onDeleted={ids => {
             setItems(current => current.filter(item => !ids.includes(item.id)));
             invalidateClientResourcesContaining(MASTER_CHECKLIST_RESOURCE_KEY);
@@ -461,29 +460,18 @@ export function ChecklistMasterPage({
                       {isEditingCategory ? (
                         <>
                           <button type="button" className="checklist-edit master-category-action" onClick={() => void saveCategory()} disabled={busy === category.id} aria-label="บันทึกหมวด"><Check size={15} /></button>
-                          <button type="button" className="checklist-category-delete" onClick={() => setEditingCategory(null)} aria-label="ยกเลิก"><X size={15} /></button>
+                          <ClearButton type="button" className="checklist-category-delete" onClick={() => setEditingCategory(null)} aria-label="ยกเลิก" />
                         </>
                       ) : (
                         <div className="checklist-action-menu-wrap">
-                          <button
-                            type="button"
-                            className="checklist-more"
-                            onClick={(event) => {
+                          <MoreButton type="button" onClick={(event) => {
                               const menuId = `category:${category.id}`;
                               const isClosing = openActionMenu === menuId;
                               setOpenActionMenu(isClosing ? null : menuId);
                               setActionMenuAnchor(isClosing ? null : event.currentTarget);
-                            }}
-                            aria-label={`เมนู ${category.name}`}
-                            aria-expanded={openActionMenu === `category:${category.id}`}
-                          >
-                            <MoreHorizontal size={18} />
-                          </button>
+                            }} aria-label={`เมนู ${category.name}`} aria-expanded={openActionMenu === `category:${category.id}`} />
                           {openActionMenu === `category:${category.id}` && (
-                            <ChecklistActionPopover anchor={actionMenuAnchor}>
-                              <button type="button" onClick={() => { setEditingCategory({ id:category.id,value:category.name,iconKey:normalizeChecklistCategoryIcon(category.icon_key,category.name) });setOpenActionMenu(null);setActionMenuAnchor(null); }}><Pencil size={15} />แก้ไข</button>
-                              <button type="button" className="danger" onClick={() => { setDeleteTarget({kind:"category",id:category.id,name:category.name});setOpenActionMenu(null);setActionMenuAnchor(null); }}><Trash2 size={15} />ลบ</button>
-                            </ChecklistActionPopover>
+                            <ChecklistActionPopover anchor={actionMenuAnchor} onEdit={() => { setEditingCategory({ id:category.id,value:category.name,iconKey:normalizeChecklistCategoryIcon(category.icon_key,category.name) });setOpenActionMenu(null);setActionMenuAnchor(null); }} onDelete={() => { setDeleteTarget({kind:"category",id:category.id,name:category.name});setOpenActionMenu(null);setActionMenuAnchor(null); }} />
                           )}
                         </div>
                       )}
@@ -495,25 +483,14 @@ export function ChecklistMasterPage({
                           <article key={item.id}>
                             {selection.active ? <label className="checklist-select-label"><ChecklistSelectionBox selection={selection} id={item.id} title={item.title}/><strong>{item.title}</strong></label> : <strong>{item.title}</strong>}
                             <div className="checklist-action-menu-wrap">
-                              <button
-                                type="button"
-                                className="checklist-more"
-                                onClick={(event) => {
+                              <MoreButton type="button" onClick={(event) => {
                                   const menuId = `item:${item.id}`;
                                   const isClosing = openActionMenu === menuId;
                                   setOpenActionMenu(isClosing ? null : menuId);
                                   setActionMenuAnchor(isClosing ? null : event.currentTarget);
-                                }}
-                                aria-label={`เมนู ${item.title}`}
-                                aria-expanded={openActionMenu === `item:${item.id}`}
-                              >
-                                <MoreHorizontal size={18} />
-                              </button>
+                                }} aria-label={`เมนู ${item.title}`} aria-expanded={openActionMenu === `item:${item.id}`} />
                               {openActionMenu === `item:${item.id}` && (
-                                <ChecklistActionPopover anchor={actionMenuAnchor}>
-                                  <button type="button" onClick={() => { openEditItem(item);setOpenActionMenu(null);setActionMenuAnchor(null); }}><Pencil size={15} />แก้ไข</button>
-                                  <button type="button" className="danger" onClick={() => { setDeleteTarget({kind:"item",id:item.id,name:item.title});setOpenActionMenu(null);setActionMenuAnchor(null); }}><Trash2 size={15} />ลบ</button>
-                                </ChecklistActionPopover>
+                                <ChecklistActionPopover anchor={actionMenuAnchor} onEdit={() => { openEditItem(item);setOpenActionMenu(null);setActionMenuAnchor(null); }} onDelete={() => { setDeleteTarget({kind:"item",id:item.id,name:item.title});setOpenActionMenu(null);setActionMenuAnchor(null); }} />
                               )}
                             </div>
                           </article>
@@ -534,183 +511,116 @@ export function ChecklistMasterPage({
       </main>
 
       {itemSheetOpen && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !busy) closeItemSheet();
-          }}
-        >
-          <form
-            ref={itemFormRef}
-            className="modal checklist-add-sheet master-item-sheet"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="master-item-sheet-title"
-            onChange={checkItemChanges}
-            onSubmit={(event) => guardSave(event, saveItem)}
-          >
-            <div className="modal-head">
-              <div>
-                <h2 id="master-item-sheet-title">
-                  {editingItemId ? "แก้ไข Checklist" : "เพิ่ม Checklist"}
-                </h2>
-                <p>จัดเก็บรายการไว้เลือกใช้ซ้ำในทุกทริป</p>
-              </div>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={closeItemSheet}
-                disabled={Boolean(busy)}
-                aria-label="ปิด"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div className="form-grid">
-              <div className="field">
-                <label htmlFor="master-item-title">ชื่อ Checklist</label>
-                <input
-                  id="master-item-title"
-                  name="title"
-                  value={itemTitle}
-                  onChange={(event) => setItemTitle(event.target.value)}
-                  placeholder="พิมพ์ Checklist"
-                  maxLength={240}
-                  required
-                />
-              </div>
-              <div
-                className={
-                  itemCategoryId === NEW_CATEGORY
-                    ? "form-row master-new-category-row"
-                    : ""
+        <BottomSheet
+          className="checklist-add-sheet master-item-sheet"
+          title={editingItemId ? "แก้ไข Checklist" : "เพิ่ม Checklist"}
+          titleId="master-item-sheet-title"
+          subtitle="จัดเก็บรายการไว้เลือกใช้ซ้ำในทุกทริป"
+          onClose={closeItemSheet}
+          closeLabel="ปิด"
+          busy={Boolean(busy)}
+          formRef={itemFormRef}
+          onChange={checkItemChanges}
+          onSubmit={saveItem}
+          submitLabel={busy ? "กำลังบันทึก…" : "บันทึก Checklist"}
+          submitDisabled={Boolean(busy)}
+          onDelete={
+            editingItemId
+              ? () => {
+                  const item = items.find(({ id }) => id === editingItemId);
+                  if (item)
+                    setDeleteTarget({
+                      kind: "item",
+                      id: item.id,
+                      name: item.title,
+                    });
                 }
-              >
-                <div className="field">
-                  <label htmlFor="master-item-category">หมวดหมู่</label>
-                  <select
-                    id="master-item-category"
-                    name="categoryId"
-                    value={itemCategoryId}
-                    onChange={(event) => {
-                      setItemCategoryId(event.target.value);
-                      if (event.target.value !== NEW_CATEGORY) {
-                        setNewCategoryName("");
-                        setNewCategoryIcon("help");
-                      }
-                    }}
-                    required
-                  >
-                    {categories.map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.name}
-                      </option>
-                    ))}
-                    <option value={NEW_CATEGORY}>อื่นๆ โปรดระบุ</option>
-                  </select>
-                </div>
-                {itemCategoryId === NEW_CATEGORY && (
-                  <div className="field master-new-category-fields">
-                    <label htmlFor="master-new-category">ชื่อหมวดหมู่ใหม่</label>
-                    <input
-                      id="master-new-category"
-                      name="newCategoryName"
-                      value={newCategoryName}
-                      onChange={(event) => setNewCategoryName(event.target.value)}
-                      placeholder="เช่น เอกสารสำคัญ"
-                      maxLength={120}
-                      required
-                    />
-                  </div>
-                )}
-                {itemCategoryId === NEW_CATEGORY && (
-                  <div className="field master-new-category-icon-field">
-                    <span className="checklist-icon-picker-label">เลือกไอคอน</span>
-                    <ChecklistCategoryIconPicker value={newCategoryIcon} onChange={setNewCategoryIcon} />
-                  </div>
-                )}
-              </div>
+              : undefined
+          }
+          deleteDisabled={Boolean(busy)}
+          deleteLabel="ลบ Checklist นี้"
+        >
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="master-item-title">ชื่อ Checklist</label>
+              <input
+                id="master-item-title"
+                name="title"
+                value={itemTitle}
+                onChange={(event) => setItemTitle(event.target.value)}
+                placeholder="พิมพ์ Checklist"
+                maxLength={240}
+                required
+              />
             </div>
-            {error && <p className="login-error">{error}</p>}
-            <div className="modal-submit-actions checklist-sheet-actions">
-              <button
-                className="primary-btn"
-                disabled={Boolean(busy)}
-              >
-                {busy ? "กำลังบันทึก…" : "บันทึก Checklist"}
-              </button>
-              {editingItemId && (
-                <button
-                  type="button"
-                  className="delete-record-btn"
-                  onClick={() => {
-                    const item = items.find(({ id }) => id === editingItemId);
-                    if (item)
-                      setDeleteTarget({
-                        kind: "item",
-                        id: item.id,
-                        name: item.title,
-                      });
+            <div className={itemCategoryId === NEW_CATEGORY ? "form-row master-new-category-row" : ""}>
+              <div className="field">
+                <label htmlFor="master-item-category">หมวดหมู่</label>
+                <select
+                  id="master-item-category"
+                  name="categoryId"
+                  value={itemCategoryId}
+                  onChange={(event) => {
+                    setItemCategoryId(event.target.value);
+                    if (event.target.value !== NEW_CATEGORY) {
+                      setNewCategoryName("");
+                      setNewCategoryIcon("help");
+                    }
                   }}
-                  disabled={Boolean(busy)}
-                  aria-label="ลบ Checklist นี้"
-                  title="ลบ Checklist นี้"
+                  required
                 >
-                  <Trash2 size={18} />
-                </button>
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                  <option value={NEW_CATEGORY}>อื่นๆ โปรดระบุ</option>
+                </select>
+              </div>
+              {itemCategoryId === NEW_CATEGORY && (
+                <div className="field master-new-category-fields">
+                  <label htmlFor="master-new-category">ชื่อหมวดหมู่ใหม่</label>
+                  <input
+                    id="master-new-category"
+                    name="newCategoryName"
+                    value={newCategoryName}
+                    onChange={(event) => setNewCategoryName(event.target.value)}
+                    placeholder="เช่น เอกสารสำคัญ"
+                    maxLength={120}
+                    required
+                  />
+                </div>
+              )}
+              {itemCategoryId === NEW_CATEGORY && (
+                <div className="field master-new-category-icon-field">
+                  <span className="checklist-icon-picker-label">เลือกไอคอน</span>
+                  <ChecklistCategoryIconPicker value={newCategoryIcon} onChange={setNewCategoryIcon} />
+                </div>
               )}
             </div>
-          </form>
-        </div>
+          </div>
+          {error && <p className="login-error">{error}</p>}
+        </BottomSheet>
       )}
 
       {itemSheetOpen && error && <FormErrorDialog title="ตรวจสอบข้อมูล Checklist" description={error} onClose={() => setError("")} />}
 
       {deleteTarget && createPortal(
-        <div
-          className="confirm-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !busy)
-              setDeleteTarget(null);
-          }}
-        >
-          <div
-            className="confirm-dialog"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="master-delete-title"
-          >
-            <span className="confirm-icon">
-              <AlertTriangle size={22} />
-            </span>
-            <h2 id="master-delete-title">ยืนยันการลบ</h2>
-            <p>
-              {deleteTarget.kind === "category"
-                ? `ลบหมวด “${deleteTarget.name}” และรายการทั้งหมดในหมวดนี้?`
-                : `ลบ “${deleteTarget.name}” ออกจาก Master?`}
-            </p>
-            <div className="confirm-actions">
-              <button
-                type="button"
-                className="confirm-cancel"
-                onClick={() => setDeleteTarget(null)}
-                disabled={Boolean(busy)}
-              >
-                ยกเลิก
-              </button>
-              <button
-                type="button"
-                className="confirm-delete"
-                onClick={() => void remove()}
-                disabled={Boolean(busy)}
-              >
-                ลบ
-              </button>
-            </div>
-          </div>
-        </div>,
+        <DecisionDialog
+          heading="ยืนยันการลบ"
+          description={
+            deleteTarget.kind === "category"
+              ? `ลบหมวด “${deleteTarget.name}” และรายการทั้งหมดในหมวดนี้?`
+              : `ลบ “${deleteTarget.name}” ออกจาก Master?`
+          }
+          icon={<AlertTriangle size={22} />}
+          titleId="master-delete-title"
+          cancelLabel="ยกเลิก"
+          onCancel={() => setDeleteTarget(null)}
+          confirmLabel="ลบ"
+          onConfirm={() => void remove()}
+          disabled={Boolean(busy)}
+        />,
         document.body,
       )}
     </div>

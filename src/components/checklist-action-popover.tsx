@@ -1,11 +1,8 @@
 "use client";
 
-import {
-  type CSSProperties,
-  type ReactNode,
-  useLayoutEffect,
-  useState,
-} from "react";
+import { type CSSProperties, useLayoutEffect, useState } from "react";
+import { Pencil, Trash2 } from "lucide-react";
+import { AppButton } from "./ui/buttons";
 import { createPortal } from "react-dom";
 
 const POPOVER_WIDTH = 132;
@@ -15,10 +12,16 @@ const ANCHOR_GAP = 4;
 
 export function ChecklistActionPopover({
   anchor,
-  children,
+  onEdit,
+  onDelete,
+  editLabel = "แก้ไข",
+  deleteLabel = "ลบ",
 }: {
   anchor: HTMLElement | null;
-  children: ReactNode;
+  onEdit: () => void;
+  onDelete: () => void;
+  editLabel?: string;
+  deleteLabel?: string;
 }) {
   const [style, setStyle] = useState<CSSProperties>({ visibility: "hidden" });
 
@@ -58,7 +61,19 @@ export function ChecklistActionPopover({
       style={style}
       role="menu"
     >
-      {children}
+      <AppButton variant="compact" role="menuitem" onClick={onEdit}>
+        <Pencil size={16} />
+        {editLabel}
+      </AppButton>
+      <AppButton
+        variant="compact"
+        role="menuitem"
+        className="danger"
+        onClick={onDelete}
+      >
+        <Trash2 size={16} />
+        {deleteLabel}
+      </AppButton>
     </div>,
     document.body,
   );

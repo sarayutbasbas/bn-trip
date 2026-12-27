@@ -17,11 +17,4 @@ export const flightSegmentSchema=z.object({
   manualAirlineName:optionalText(120),manualDepartureAirportCode:optionalAirportCode,manualDepartureAirportName:optionalText(160),manualArrivalAirportCode:optionalAirportCode,manualArrivalAirportName:optionalText(160),
 }).refine(value=>new Date(value.scheduledArrivalAt)>new Date(value.scheduledDepartureAt),{message:"เวลาถึงต้องอยู่หลังเวลาออกเดินทาง",path:["scheduledArrivalAt"]});
 
-export function splitFlightIdent(ident:string){
-  const normalized=ident.replace(/[\s-]/g,"").toUpperCase();
-  // Prefer the two-character IATA designator (TG670 => TG + 670).
-  // A three-letter ICAO designator is accepted when the third character is a letter (THA670 => THA + 670).
-  const match=normalized.match(/^([A-Z0-9]{2})(\d{1,4}[A-Z]?)$/)||normalized.match(/^([A-Z]{3})(\d{1,4}[A-Z]?)$/);
-  if(!match)throw new Error("invalid_ident");
-  return {airlineCode:match[1],flightNumber:match[2]};
-}
+export {splitFlightIdent} from "./flight-ident";

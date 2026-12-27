@@ -1,0 +1,646 @@
+.ui-button {
+  box-sizing: border-box;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.ui-button:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+.ui-button:disabled {
+  cursor: not-allowed;
+  opacity: var(--disabled-opacity);
+}
+.ui-button:is(
+  .ui-close,
+  .ui-back,
+  .ui-section,
+  .ui-filter,
+  .ui-toolbar,
+  .ui-media,
+  .ui-remove
+) {
+  --size: var(--control-size);
+  width: var(--size);
+  min-width: var(--size);
+  height: var(--size);
+  min-height: var(--size);
+  flex: 0 0 var(--size);
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  border-radius: 50%;
+  text-decoration: none;
+}
+.ui-button:is(
+    .ui-close,
+    .ui-back,
+    .ui-section,
+    .ui-filter,
+    .ui-toolbar,
+    .ui-media,
+    .ui-remove,
+    .ui-clear
+  )
+  > svg {
+  width: var(--control-icon);
+  height: var(--control-icon);
+  flex: none;
+  stroke-width: var(--icon-weight);
+}
+.ui-button.ui-back {
+  --control-icon: 24px;
+}
+.ui-button:is(.ui-close, .ui-back) {
+  background: var(--surface-2);
+  border: 0.5px solid var(--line);
+  box-shadow: none;
+  color: var(--ink);
+}
+:is(.crop-editor, .attachment-preview-overlay)
+  .ui-button.ui-close,
+.ui-button.ui-back.trip-cover-back,
+.ui-button.ui-media {
+  background: rgba(28, 28, 30, 0.56);
+  color: white;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+.ui-button.ui-section {
+  background: var(--brand-gradient);
+  color: white;
+  box-shadow: 0 6px 16px rgba(255, 96, 12, 0.24);
+}
+.ui-button.ui-clear {
+  --control-icon: 15px;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  flex: 0 0 26px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+}
+.ui-button:is(.ui-primary, .ui-secondary, .ui-confirm, .ui-cancel) {
+  min-height: var(--control-size);
+  border-radius: var(--button-radius);
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--body-size);
+  line-height: 1.35;
+  font-weight: 650;
+}
+.modal-backdrop > .modal.bottom-sheet:has(> .bottom-sheet-actions) {
+  padding-bottom: 0;
+}
+.modal.bottom-sheet:has(> .bottom-sheet-actions) > :is(.bottom-sheet-body,.flight-sheet-scroll) {
+  padding-bottom: 12px;
+}
+.modal.bottom-sheet > .bottom-sheet-actions {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin: 0 calc(-1 * var(--sheet-inline-padding));
+  padding: 12px var(--sheet-inline-padding) calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.modal.bottom-sheet > .bottom-sheet-actions .ui-button.ui-primary {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  min-height: var(--action-height);
+  border-radius: var(--button-radius);
+  font-size: var(--submit-size);
+}
+.modal.bottom-sheet > .bottom-sheet-actions .ui-button.ui-remove {
+  margin: 0;
+  --size: var(--action-height);
+}
+.ui-button.ui-remove {
+  color: var(--ink);
+}
+.ui-button.ui-remove:has(.lucide-trash-2) {
+  color: var(--danger, #d73740);
+}
+html body .ui-search {
+  box-sizing: border-box;
+  height: var(--control-size);
+  min-height: var(--control-size);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--button-radius);
+  color: var(--muted);
+  background: var(--surface-2);
+  box-shadow: none;
+}
+.ui-search > svg {
+  flex: none;
+}
+html body .ui-search input {
+  min-width: 0;
+  flex: 1 1 0;
+  height: 100%;
+  font-size: var(--input-size);
+  padding: 0;
+  border: none;
+  color: var(--ink);
+  background: transparent;
+  box-shadow: none;
+}
+.ui-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.ui-search .ui-clear {
+  color: var(--muted);
+  background: var(--surface-solid);
+}
+.ui-search input {
+  text-overflow: ellipsis;
+}
+.ui-button:is(.ui-setting, .ui-quiet) {
+  min-height: var(--control-size);
+  font-size: var(--detail-size);
+  border-radius: var(--button-radius);
+}
+.ui-button.ui-favorite {
+  min-width:var(--control-size);
+  min-height:var(--control-size);
+  width: var(--compact-size);
+  height: var(--compact-size);
+}
+.ui-button.ui-compact:not([role="menuitem"]) {
+  width: var(--compact-size);
+  height: var(--compact-size);
+  min-width: var(--compact-size);
+  min-height: var(--compact-size);
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  border-radius: 50%;
+}
+.ui-button.ui-compact > svg {
+  width: var(--section-icon);
+  height: var(--section-icon);
+  flex: none;
+}
+
+/* Shared visual hierarchy for screens, list cards and sheets. */
+
+:is(
+    .dashboard-home,
+    .analytics-redesign,
+    .settings-list,
+    .trips-directory,
+    .trip-ideas-page-shell
+  )
+  :is(
+    .section-head,
+    .country-highlights-head,
+    .analytics-memory-section-head,
+    .badges-section-head,
+    .trip-ideas-section-head
+  )
+  h2 {
+  color: var(--ink);
+  font-size: var(--section-size);
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: -0.02em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:is(
+    .section-head,
+    .country-highlights-head,
+    .analytics-memory-section-head,
+    .badges-section-head,
+    .trip-ideas-section-head
+  )
+  h2
+  > svg {
+  width: var(--section-icon);
+  height: var(--section-icon);
+  flex: none;
+}
+:is(.settings-list, .settings-page-wrapper) .settings-liquid-glass .card,
+.timeline-stop .event-card {
+  border-radius: var(--card-radius);
+}
+article.compact-trip-card, .home-upcoming-grid .trip-card { border-radius: var(--trip-radius); }
+article.compact-trip-card {
+  grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+  min-height: 148px;
+  background: var(--surface-solid);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+article.compact-trip-card .compact-trip-body {
+  container-type:inline-size;
+  padding: var(--space-3);
+}
+article.compact-trip-card .compact-trip-body h3 {
+  font-size: var(--item-size);
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+article.compact-trip-card .compact-trip-body > p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: var(--detail-size);
+  font-weight: 400;
+  line-height: 1.4;
+}
+.trip-idea-card-footer {
+  flex-wrap: wrap;
+}
+.trip-idea-footer-actions .ui-compact {
+  flex: 0 0 var(--compact-size);
+}
+.settings-list .setting-label strong {
+  font-size: var(--body-size);
+  font-weight: 650;
+  color: var(--ink);
+  line-height: 1.45;
+}
+.settings-list .setting-label small {
+  font-size: var(--detail-size);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.settings-list .setting-label small:empty {
+  display: none;
+}
+.settings-list .setting-row,
+.settings-list .trip-import-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.settings-list :is(.setting-row, .trip-import-heading) > .setting-label {
+  flex: 1 1 155px;
+}
+.settings-list :is(.setting-row, .trip-import-heading) > :last-child {
+  margin-inline-start: auto;
+}
+.settings-list .setting-row > .ui-setting {
+  min-width: 108px;
+  max-width: 100%;
+  font-size: var(--detail-size);
+  font-weight: 650;
+  white-space: normal;
+  line-height: 1.4;
+  padding: 6px 10px;
+}
+.settings-list .setting-row > .ui-setting.settings-logout-btn {
+  color: var(--danger, #cf3544);
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+.settings-page-wrapper .theme-segmented button[aria-pressed] {
+  min-height: var(--control-size);
+  min-width: var(--control-size);
+}
+.bottom-sheet .bottom-sheet-head > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bottom-sheet .bottom-sheet-head h2 {
+  font-size: var(--sheet-title-size);
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.bottom-sheet .bottom-sheet-head p {
+  font-size: var(--detail-size);
+  line-height: 1.45;
+  color: var(--muted);
+}
+.bottom-sheet-head-actions {
+  flex-shrink: 0;
+}
+.ui-button:is(.ui-primary, .ui-secondary, .ui-confirm, .ui-cancel) > svg {
+  width: var(--section-icon);
+  height: var(--section-icon);
+  flex: none;
+}
+@media (max-width: 359px) {
+  article.compact-trip-card .compact-trip-body {
+    padding-inline: 8px;
+  }
+  .settings-list .card {
+    padding: 14px;
+  }
+  .settings-list .setting-row > .ui-setting {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-update-setting[aria-busy="true"] .settings-feature-icon svg {
+    animation: pull-refresh-spin 900ms linear infinite;
+  }
+}
+/* All circular settings actions share the standard control size. */
+.settings-page-wrapper :is(.account-name-editor .account-name-row, .theme-segmented, .trip-import-actions, .card-section-actions)
+  :is(button, a.storage-toggle) {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-size);
+  height: var(--control-size);
+  min-width: var(--control-size);
+  min-height: var(--control-size);
+  flex: 0 0 var(--control-size);
+  border-radius: 50%;
+  padding: 0;
+}
+.settings-page-wrapper :is(.account-name-editor .account-name-row, .theme-segmented, .trip-import-actions, .card-section-actions)
+  :is(button, a.storage-toggle) > svg {
+  width:var(--control-icon);
+  height:var(--control-icon);
+}
+.settings-page-wrapper .theme-segmented { width:auto;flex:0 0 auto; }
+.settings-page-wrapper .profile-avatar-pencil.ui-compact {
+  --compact-size: 26px;
+  border:2px solid var(--surface-solid);
+  color:white;
+  background:var(--orange);
+}
+.settings-page-wrapper .profile-avatar-pencil.ui-compact svg { width:14px; height:14px; }
+.account-settings-copy form.account-name-editor:has(input) {
+  height: auto;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.account-name-editor:has(input) .account-name-row {
+  align-items: center;
+}
+@media (max-width: 390px) {
+  .account-settings-copy form.account-name-editor:has(input) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ui-button:is(.ui-back, .ui-close) {
+  --size: var(--dismiss-size);
+  margin-block: 0;
+  align-self: center;
+}
+.ui-button.ui-back.trip-cover-back { z-index: 10; overflow: visible; }
+.ui-button.ui-back.trip-cover-back::after { content: ""; position: absolute; inset: -5px; }
+.trip-cover-actions { min-height: 52px; }
+.modal-backdrop > .modal.bottom-sheet {
+  height: auto;
+  min-height: 0;
+  max-height: min(85dvh, 100%);
+}
+.modal.bottom-sheet > :is(.bottom-sheet-body,.flight-sheet-scroll,.expense-people-sheet-body) {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.modal.bottom-sheet > :is(.bottom-sheet-head,.bottom-sheet-body,.flight-sheet-scroll,.expense-people-sheet-body,.bottom-sheet-actions) {
+  background: var(--surface-solid);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.modal.bottom-sheet > .bottom-sheet-head {
+  align-items: center;
+  padding-block: 0;
+  margin-bottom: 16px;
+}
+.bottom-sheet-head .bottom-sheet-head-actions {
+  display: flex;
+  align-items: center;
+  margin: 0 0 0 auto;
+  align-self: center;
+}
+.bottom-sheet .bottom-sheet-head :is(h2,p) { margin: 0; }
+.bottom-sheet-head h2 + p { margin-top: 3px; }
+
+/* Keep the focus ring inside scrollable sheets, including WebKit. */
+:is(input:not([type]), input:is([type=text],[type=search],[type=email],[type=tel],[type=url],[type=number],[type=password]),textarea) {
+  -webkit-appearance: none;
+  appearance: none;
+}
+:is(input:not(:where([type=checkbox],[type=radio],[type=file],[type=color],[type=range],[type=date],[type=time],[type=submit],[type=button])),textarea,select,.booking-platform-trigger,.split-member-trigger):focus,
+:is(.trip-destination-control,.country-picker-control,.card-last-four-input,.ui-search,.badge-search,.trip-content-url-input,.native-picker-control):focus-within {
+  outline: none !important;
+  border-color: var(--orange) !important;
+  box-shadow: inset 0 0 0 2px var(--orange) !important;
+}
+body :is(.trip-destination-control,.country-picker-control,.card-last-four-input,.ui-search,.badge-search,.trip-content-url-input,.native-picker-control) input:focus {
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+input::placeholder, textarea::placeholder,
+select:has(> option[value=""]:checked),
+.native-picker-control[data-empty] .native-picker-value,
+.split-member-trigger[data-empty] > span,
+.booking-platform-trigger[data-empty] strong {
+  color: var(--muted) !important;
+  -webkit-text-fill-color: var(--muted) !important;
+  opacity: 1;
+  font-weight: 400;
+}
+select option:not([value=""]) { color: var(--ink); -webkit-text-fill-color: var(--ink); }
+.field .native-picker-control {
+  container-type: inline-size;
+  padding-inline: 9px;
+  gap: 5px;
+}
+.field .native-picker-control[data-empty] .native-picker-value { font-size: var(--body-size); }
+@container (max-width: 119px) {
+  .field .native-picker-control .native-picker-value { font-size: var(--secondary-size); }
+  .native-picker-control > svg { display: none; }
+}
+.booking-platform-trigger[data-empty] { grid-template-columns:minmax(0,1fr) 16px; }
+.booking-platform-trigger[data-empty] .booking-platform-placeholder { display:none; }
+.booking-platform-trigger[data-empty] strong { white-space:normal; }
+body :is(.trip-destination-options,.country-picker-options,.trip-location-suggestions,.trip-sort-options,[role=listbox],.split-member-menu)
+  > :is(button,label,[role=option]) + :is(button,label,[role=option]),
+select option + option {
+  border-top: 1px solid var(--line-strong);
+  border-radius: 0;
+}
+.trip-destination-options > button { min-height:52px; border-radius:0; }
+.trip-destination-options strong { font-size:var(--secondary-size); }
+.trip-destination-options small { font-size:var(--caption-size); }
+
+/* Shared Thai type hierarchy for page, section, form and navigation text. */
+
+:is(.tab-loading,.page-intro,.dashboard-greeting,.directory-title,.analytics-heading,.badges-intro,.trip-ideas-hero) h1 {
+  font-size: var(--page-title-size);
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -.02em;
+}
+:is(.page-intro,.dashboard-greeting,.directory-title,.analytics-heading,.badges-intro,.trip-ideas-hero) p,
+.bottom-sheet .field > label:not(.native-picker-control,.ui-search,.badge-search):first-child {
+  font-size: var(--detail-size);
+  line-height: 1.5;
+}
+:is(.section-title-row,.analytics-memory-section-head,.section-head,.trip-ideas-section-head) h2 {
+  font-size: var(--section-size);
+  line-height: 1.4;
+  font-weight: 700;
+}
+:is(.dashboard-quick-actions,.trip-menu-sheet-grid) button {
+  font-size: var(--body-size);
+  line-height: 1.4;
+}
+.tab-loading {
+  margin-inline: auto;
+  max-width: 640px;
+  padding: 32px 20px;
+  color: var(--muted);
+  font-size: var(--body-size);
+}
+.tab-loading h1 { color: var(--ink); margin: 0 0 8px; }
+.app-bottom-navigation-label { font-size: var(--caption-size); font-weight: 600; }
+.app-bottom-navigation-item.is-active .app-bottom-navigation-label { font-weight: 700; }
+.app-bottom-navigation .nav-trips { z-index: 9; }
+.app-bottom-navigation-content { border-radius: var(--pill-radius); }
+.app-bottom-navigation .app-bottom-navigation-item.is-active .app-bottom-navigation-content {
+  background: linear-gradient(150deg, #ff9137, #d94a10 80%);
+  color: #fff;
+  text-shadow: none;
+  box-shadow: 0 4px 10px #d94a1038, inset 0 1px 1px #fff5;
+}
+.app-bottom-navigation .is-active .ios-icon { filter: none; }
+/* The glass lens follows a drag only. The selected tab paints immediately. */
+.app-bottom-navigation-inner:not(.dragging) .tab-indicator { opacity: 0; }
+.nav-trips .app-bottom-navigation-content {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: clamp(66px,18vw,74px);
+  height: auto;
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 50%;
+  color: var(--nav-item-color);
+  background: var(--nav-panel-soft);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 5px 16px #10182838, 0 2px 5px #1018281c;
+  gap: 1px;
+  text-shadow: none;
+}
+.app-bottom-navigation .nav-trips .ios-icon { width: 28px; height: 28px; filter:none; }
+@media (prefers-reduced-motion: reduce) {
+  .app-bottom-navigation .tab-indicator { transition:none !important; }
+}
+
+/* Shared action sizes for feature-specific triggers and links. */
+:is(.demo-banner button,.section-view-all,.badges-see-all,.badge-recent-copy,
+    .timeline-day-picker-trigger,.trip-idea-card-footer .trip-idea-avatars) {
+  min-height:var(--control-size);
+  min-width:var(--control-size);
+  display:inline-flex;
+  align-items:center;
+}
+button.timeline-insert-place::before {
+  content:"";position:absolute;inset:-11px;border-radius:50%;
+}
+.editable-event-card .event-card-main {
+  min-height: var(--event-row-height);
+  padding-inline-end:calc(var(--control-size) + var(--space-3));
+}
+:is(.navigate-point-btn,.timeline-expense-trigger,.ui-favorite,.trip-idea-footer-actions .ui-button) > svg {
+  width:var(--section-icon);
+  height:var(--section-icon);
+  stroke-width:var(--icon-weight);
+}
+:where(button,a[role=button],.ui-button) {
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+:where(button:disabled,[aria-disabled=true]) {
+  cursor:not-allowed;
+  opacity:var(--disabled-opacity);
+}
+.dashboard-featured-trip .trip-body h3,
+.trip-detail-head.has-cover .trip-cover-copy .page-title {
+  font-size:var(--cover-title-size);
+  line-height:1.32;
+}
+.bottom-sheet .field > label:not(.native-picker-control,.ui-search,.badge-search):first-child {
+  font-size:var(--label-size);
+}
+.field :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),textarea,select),
+.bottom-sheet :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),textarea,select) {
+  font-size:var(--input-size);
+}
+.modal-backdrop > .modal.bottom-sheet {
+  border-radius:var(--sheet-radius) var(--sheet-radius) 0 0;
+}
+html.dark :is(input,textarea)::placeholder {
+  color:var(--muted-2);
+  opacity:1;
+  -webkit-text-fill-color:var(--muted-2);
+}
+html.dark :is(input,textarea,select):disabled {
+  opacity:1;
+  color:var(--muted-2);
+  -webkit-text-fill-color:var(--muted-2);
+  cursor:not-allowed;
+}
+html.dark .app-bottom-navigation {
+  --nav-panel-soft:rgba(45,49,59,.96);
+  --nav-item-color:#e1e5ee;
+  filter:drop-shadow(0 6px 14px #0003);
+}
+html.dark .app-bottom-navigation-inner {
+  background:rgba(34,37,44,.96);
+  border-color:var(--line-strong);
+  box-shadow:inset 0 1px 0 #ffffff0c,var(--shadow-sm);
+}
+
+/* Let dates and flight codes take complete lines when the card is narrow. */
+@container (max-width: 184px) {
+  .compact-trip-body .trip-card-facts {
+    display:grid;
+    gap:var(--space-1);
+  }
+  .compact-trip-body .trip-card-facts span:first-child { white-space:normal; }
+  .compact-trip-body .trip-card-facts-separator { display:none; }
+  .compact-trip-body .trip-card-flights { display:flex; flex-direction:column; }
+}
+@media(max-width:380px){
+  .editable-event-card .event-card-main { grid-template-columns:clamp(68px,21vw,80px) minmax(0,1fr); gap:var(--space-2); }
+  .editable-event-card .event-image { width:100%;min-width:0; }
+  .editable-event-card .event-copy h3 { overflow-wrap:anywhere; }
+  .brand small { letter-spacing:0; }
+}
+.profile-avatar-pencil::after { content:"";position:absolute;inset:-11px;border-radius:50%; }
+
+.confirm-actions > .ui-button,
+.validation-alert-dialog-content > button {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--action-height);
+  padding: var(--space-2);
+  font-size: var(--submit-size);
+  border-radius: var(--button-radius);
+}
+.confirm-actions > :only-child { grid-column: 1 / -1; }

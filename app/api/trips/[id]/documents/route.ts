@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { head } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { getSession } from "@/src/lib/auth";
-import { query, transaction } from "@/src/lib/db";
+import { query, transaction, syncCreateId } from "@/src/lib/db";
 import { DOCUMENT_QUOTA_BYTES, DOCUMENT_QUOTA_MESSAGE, documentExtension, validateDocument } from "@/src/lib/document-storage";
 import { getTripRole } from "@/src/lib/trip-access";
 import { deleteUpload, getStorageBackend, saveUpload } from "@/src/lib/storage";
@@ -20,8 +20,8 @@ async function insertDocument(input:{tripId:string;title:string;storedFilename:s
     if(Number(usage.rows[0]?.used||0)+input.size>DOCUMENT_QUOTA_BYTES)throw new Error("quota_exceeded");
     if(input.flightSegmentId){const segment=await client.query("SELECT id FROM trip_flight_segments WHERE id=$1 AND trip_id=$2",[input.flightSegmentId,input.tripId]);if(!segment.rowCount)throw new Error("invalid_flight_segment")}
     if(input.itineraryId){const itinerary=await client.query("SELECT id FROM itineraries WHERE id=$1 AND trip_id=$2",[input.itineraryId,input.tripId]);if(!itinerary.rowCount)throw new Error("invalid_itinerary")}
-    const result=await client.query(`INSERT INTO trip_documents (trip_id,title,stored_filename,blob_url,original_filename,mime_type,file_size,uploaded_by,flight_segment_id,itinerary_id)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,trip_id,title,original_filename,mime_type,file_size,flight_segment_id,itinerary_id,created_at`,[input.tripId,input.title,input.storedFilename,input.blobUrl,input.originalFilename,input.mimeType,input.size,input.userId,input.flightSegmentId,input.itineraryId]);
+    const result=await client.query(`INSERT INTO trip_documents (id,trip_id,title,stored_filename,blob_url,original_filename,mime_type,file_size,uploaded_by,flight_segment_id,itinerary_id)
+      VALUES (COALESCE($11::uuid,gen_random_uuid()),$1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING updated_at,id,trip_id,title,original_filename,mime_type,file_size,flight_segment_id,itinerary_id,created_at`,[input.tripId,input.title,input.storedFilename,input.blobUrl,input.originalFilename,input.mimeType,input.size,input.userId,input.flightSegmentId,input.itineraryId,syncCreateId()]);
     return result.rows[0];
   });
 }
@@ -34,7 +34,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
   if(!await getTripRole(id,session.userId))return NextResponse.json({error:"Not found"},{status:404});
   const itineraryId=new URL(request.url).searchParams.get("itineraryId");
   if(!itineraryId)return NextResponse.json([]);
-  const result=await query("SELECT id,trip_id,title,original_filename,mime_type,file_size,itinerary_id,created_at FROM trip_documents WHERE trip_id=$1 AND itinerary_id=$2 ORDER BY created_at,id",[id,itineraryId]);
+  const result=await query("SELECT id,updated_at,trip_id,title,original_filename,mime_type,file_size,itinerary_id,created_at FROM trip_documents WHERE trip_id=$1 AND itinerary_id=$2 ORDER BY created_at,id",[id,itineraryId]);
   return NextResponse.json(result.rows);
 }
 

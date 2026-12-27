@@ -1,3 +1,4 @@
+import {syncCreateId} from "@/src/lib/db";
 import { NextResponse } from "next/server";
 import { getSession } from "@/src/lib/auth";
 import { query } from "@/src/lib/db";
@@ -22,7 +23,7 @@ export async function POST(request:Request){
   const destinations=resolveMultiCountryDestinations(country.code,value.locationIds,value.countryCodes);
   if(destinations.length!==new Set(value.locationIds).size)return NextResponse.json({error:"กรุณาเลือกเมืองหรือจังหวัดจากรายการ"},{status:400});
   const destination=formatTripDestination(destinations.map(item=>item.nameTh).join(" · "),country.code,country.nameTh,destinations);
-  const inserted=await query<{id:string}>(`INSERT INTO trip_ideas (user_id,name,destination,country_code,trip_destinations,kind,target_month,target_year,note,cover_image_url,cover_image_urls)
-    VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11) RETURNING id`,[session.userId,value.name,destination,country.code,JSON.stringify(destinations),value.kind,value.targetMonth,value.targetYear,value.note,value.coverImageUrls?.[0]||value.coverImageUrl,value.coverImageUrls||[value.coverImageUrl]]);
+  const inserted=await query<{id:string}>(`INSERT INTO trip_ideas (id,user_id,name,destination,country_code,trip_destinations,kind,target_month,target_year,note,cover_image_url,cover_image_urls)
+    VALUES (COALESCE($12::uuid,gen_random_uuid()),$1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11) RETURNING id`,[session.userId,value.name,destination,country.code,JSON.stringify(destinations),value.kind,value.targetMonth,value.targetYear,value.note,value.coverImageUrls?.[0]||value.coverImageUrl,value.coverImageUrls||[value.coverImageUrl],syncCreateId()]);
   return NextResponse.json(await loadTripIdea(session,inserted.rows[0].id),{status:201});
 }

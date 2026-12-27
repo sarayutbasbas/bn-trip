@@ -2,6 +2,18 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // The Vercel build stages the Vite shell in public. Keep API routes on Next.
+  async rewrites() {
+    if (!process.env.VERCEL) return [];
+    return {
+      beforeFiles: [
+        "/", "/trip-ideas", "/analytics", "/badges", "/album", "/plan-book",
+        "/settings/:path*", "/trips/:path*",
+      ].map(source => ({ source, destination: "/index.html" })),
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   async headers() {
     return [
       {

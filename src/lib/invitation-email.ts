@@ -1,8 +1,7 @@
-import { z } from "zod";
+import { regexes } from "zod/v4/core";
 
-// Match the invitation APIs, including trimming and the length limit.
-const invitationEmailSchema = z.string().trim().email().max(320);
-
+// Match z.string().trim().email().max(320) without shipping the full schema builder.
 export function isValidInvitationEmail(email: string): boolean {
-  return invitationEmailSchema.safeParse(email).success;
+  const value = email.trim();
+  return value.length <= 320 && regexes.email.test(value);
 }

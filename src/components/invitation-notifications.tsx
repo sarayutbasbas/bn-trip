@@ -1,6 +1,7 @@
 "use client";
-import { createPortal } from "react-dom";
-
+import { Toast } from "./ui/toast";
+import { AppButton } from "@/src/components/ui/buttons";
+import { OnlineButton } from "@/src/components/online-controls";
 import Image from "next/image";
 import { useCallback,useEffect,useRef,useState } from "react";
 import { Bell,Check,MapPin,Plane,Trash2,Users } from "lucide-react";
@@ -38,11 +39,11 @@ export function InvitationNotifications({onChanged}:{onChanged?:(result:Invitati
   const [error,setError]=useState("");
   const [toast,setToast]=useState("");
   useEffect(()=>{if(!toast)return;const timer=window.setTimeout(()=>setToast(""),2800);return()=>window.clearTimeout(timer)},[toast]);
-  const load=useCallback(async()=>{
+  const load=useCallback(async(initial=false)=>{
     const requestId=++requestRef.current;
     setLoading(true);setError("");
     try{
-      const data=await readResponse(await fetch("/api/invitations",{cache:"no-store"}));
+      const data=await readResponse(await fetch("/api/invitations",{cache:"no-store",headers:initial?{"X-Tab-Read":"1"}:undefined}));
       if(requestId!==requestRef.current)return;
       const next=Array.isArray(data)?data:[];
       setItems(next);
@@ -53,7 +54,7 @@ export function InvitationNotifications({onChanged}:{onChanged?:(result:Invitati
     }finally{if(requestId===requestRef.current)setLoading(false)}
   },[]);
   useEffect(()=>{
-    const initialLoad=window.setTimeout(()=>void load(),0);
+    const initialLoad=window.setTimeout(()=>void load(true),0);
     const refresh=()=>void load();
     const visibility=()=>{if(document.visibilityState==="visible")void load()};
     window.addEventListener("focus",refresh);
@@ -91,22 +92,20 @@ export function InvitationNotifications({onChanged}:{onChanged?:(result:Invitati
   }
   const hasItems=items.length>0;
   return <div className="invitation-notification" ref={rootRef}>
-    <button className="icon-btn home-notification-btn" type="button" onClick={()=>{if(!hasItems){if(loading){awaitingOpenRef.current=true;setToast("กำลังตรวจสอบการแจ้งเตือน…")}else{setToast(error || "ยังไม่มีการแจ้งเตือนใหม่");if(error){awaitingOpenRef.current=true;void load()}}return}setOpen(value=>!value);if(!open)void load()}} aria-label="การแจ้งเตือน" title="การแจ้งเตือน" aria-expanded={open} aria-haspopup="dialog">
-      <Bell size={24}/>{hasItems?<i className="notification-dot"/>:null}
-    </button>
+    <AppButton onlineOnly variant="toolbar" className="home-notification-btn" type="button" onClick={()=>{if(!hasItems){if(loading){awaitingOpenRef.current=true;setToast("กำลังตรวจสอบการแจ้งเตือน…")}else{setToast(error || "ยังไม่มีการแจ้งเตือนใหม่");if(error){awaitingOpenRef.current=true;void load()}}return}setOpen(value=>!value);if(!open)void load()}} aria-label="การแจ้งเตือน" title="การแจ้งเตือน" aria-expanded={open} aria-haspopup="dialog"><Bell size={24}/>{hasItems?<i className="notification-dot"/>:null}</AppButton>
     {open?<section className="invitation-popover" role="dialog" aria-label="คำเชิญใหม่">
       <div className="invitation-popover-list">
         {items.map(invitation=><article className="invitation-popover-card" key={invitation.id}>
           <Image src={invitation.cover_image_url||"/travel-postcard-fallback.jpg"} alt="" width={62} height={62} unoptimized/>
           <div className="invitation-popover-copy"><span className={`invitation-kind is-${invitation.invitation_type}`}>{invitation.invitation_type==="trip_idea"?<Users size={11}/>:<Plane size={11}/>} {invitation.invitation_type==="trip_idea"?"ทริปที่เล็งไว้":"ทริป"}</span><strong>{invitation.trip_name}</strong><small><MapPin size={10}/>{invitation.destination}</small><p>{invitation.owner_name||invitation.owner_email} เชิญคุณเข้าร่วม</p></div>
           <div className="invitation-popover-actions">
-            <button className="invitation-popover-accept" type="button" onClick={()=>void respond(invitation,"PATCH")} disabled={Boolean(busyId)} aria-label={`ยอมรับคำเชิญ ${invitation.trip_name}`} title="ยอมรับ" aria-busy={busyId===invitation.id}><Check size={21}/></button>
-            <button className="invitation-popover-decline" type="button" onClick={()=>void respond(invitation,"DELETE")} disabled={Boolean(busyId)} aria-label={`ปฏิเสธคำเชิญ ${invitation.trip_name}`} title="ปฏิเสธ"><Trash2 size={21}/></button>
+            <OnlineButton className="invitation-popover-accept" type="button" onClick={()=>void respond(invitation,"PATCH")} disabled={Boolean(busyId)} aria-label={`ยอมรับคำเชิญ ${invitation.trip_name}`} title="ยอมรับ" aria-busy={busyId===invitation.id}><Check size={21}/></OnlineButton>
+            <OnlineButton className="invitation-popover-decline" type="button" onClick={()=>void respond(invitation,"DELETE")} disabled={Boolean(busyId)} aria-label={`ปฏิเสธคำเชิญ ${invitation.trip_name}`} title="ปฏิเสธ"><Trash2 size={21}/></OnlineButton>
           </div>
         </article>)}
       </div>
       {error?<p className="invitation-popover-error">{error}</p>:null}
     </section>:null}
-    {toast && typeof document!=="undefined" ? createPortal(<div className="toast" role="status">{toast}</div>,document.body):null}
+    {toast && typeof document!=="undefined" ? <Toast info onRetry={()=>{setToast("");awaitingOpenRef.current=true;void load()}}>{toast}</Toast>:null}
   </div>;
 }

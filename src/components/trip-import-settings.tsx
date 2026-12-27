@@ -1,5 +1,8 @@
 "use client";
 
+import { SettingLabel } from "@/src/components/ui/setting-label";
+import { AppButton } from "@/src/components/ui/buttons";
+
 import { useRef, useState } from "react";
 import { Download, FileSpreadsheet, Upload } from "lucide-react";
 import { BlockingSaveOverlay } from "@/src/components/bottom-sheet";
@@ -63,13 +66,11 @@ export function TripImportSettings({ onImported }: { onImported: () => void }) {
   return <>
     <article className="card trip-import-settings">
       <div className="trip-import-heading">
-      <div className="setting-label">
-        <span className="stat-icon settings-feature-icon trip-import-icon"><FileSpreadsheet size={26} /></span>
-        <div><strong>นำเข้าข้อมูลทริป</strong><small>1 แถวต่อ 1 ทริป</small></div>
-      </div>
+      <SettingLabel icon={FileSpreadsheet} tone="trip-import-icon" title="นำเข้าข้อมูลทริป"><small>1 แถวต่อ 1 ทริป</small>
+          </SettingLabel>
       <div className="trip-import-actions">
-        <button type="button" className="secondary-btn" aria-label="ดาวน์โหลดเทมเพลต" title="ดาวน์โหลดเทมเพลต" disabled={busy} onClick={() => { setDownloadError(""); setConfirmDownload(true); }}><Download size={22} /></button>
-        <button type="button" className="primary-btn" aria-label="อัปโหลดข้อมูล" title="อัปโหลดข้อมูล" disabled={busy} onClick={() => input.current?.click()}><Upload size={22} /></button>
+        <AppButton onlineOnly variant="secondary" type="button" aria-label="ดาวน์โหลดเทมเพลต" title="ดาวน์โหลดเทมเพลต" disabled={busy} onClick={() => { setDownloadError(""); setConfirmDownload(true); }}><Download size={22} /></AppButton>
+        <AppButton onlineOnly variant="primary" type="button" aria-label="อัปโหลดข้อมูล" title="อัปโหลดข้อมูล" disabled={busy} onClick={() => input.current?.click()}><Upload size={22} /></AppButton>
       </div>
       </div>
       <input ref={input} hidden type="file" accept=".xlsx" onChange={event => void chooseFile(event.target.files?.[0])} />

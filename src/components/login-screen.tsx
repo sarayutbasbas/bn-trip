@@ -7,7 +7,7 @@ import { ArrowRight, Camera, MapPinned, Moon, PlaneTakeoff, ShieldCheck, Sparkle
 
 const identity = (text: string) => text;
 
-export function LoginScreen({ authError, translate = identity }: { authError?: string; translate?: (text: string) => string }) {
+export function LoginScreen({ authError, translate = identity, localDev }: { localDev?:boolean; authError?: string; translate?: (text: string) => string }) {
   const t = translate;
   const [dark, setDark] = useState(false);
   useEffect(() => { setDark(document.documentElement.classList.contains("dark")); }, []);
@@ -27,7 +27,7 @@ export function LoginScreen({ authError, translate = identity }: { authError?: s
   return <main className="login-page login-redesign">
     <header className="signin-header">
       <Link className="signin-brand" href="/" aria-label="RouteRao · หน้าแรก">
-        <Image src="/routerao-logo-transparent-512.png" alt="" width={42} height={42} priority />
+        <Image className="route-mark" src="/routerao-logo-transparent-512.png" alt="" width={42} height={42} priority />
         <span>RouteRao<small>TRAVEL SMARTER TOGETHER</small></span>
       </Link>
       <button type="button" className="signin-theme" onClick={toggleTheme} aria-label={dark ? t("เปลี่ยนเป็นธีมสว่าง") : t("เปลี่ยนเป็นธีมมืด")} aria-pressed={dark}>
@@ -59,10 +59,12 @@ export function LoginScreen({ authError, translate = identity }: { authError?: s
         <div className="signin-access-icon"><PlaneTakeoff size={22} /></div>
         <div className="signin-access-copy"><span>READY WHEN YOU ARE</span><h2 id="signin-access-title">{t("เปิดสมุดเดินทางของคุณ")}</h2><p>{t("ทริปดี ๆ ครั้งต่อไป กำลังรออยู่")}</p></div>
         {error ? <p className="signin-error" role="alert">{t(error)}</p> : null}
-        <a className="signin-google" href="/api/auth/google"><span className="google-mark" aria-hidden="true">G</span><span>{t("เข้าสู่ระบบด้วย Google")}</span><ArrowRight size={19} /></a>
+        {localDev ? <form className="local-login" method="post" action="/api/auth/local">
+          <button className="signin-google" type="submit">เข้าใช้บัญชีทดสอบ Docker Dev <ArrowRight size={19}/></button>
+        </form> : <a className="signin-google" href="/api/auth/google"><span className="google-mark" aria-hidden="true">G</span><span>{t("เข้าสู่ระบบด้วย Google")}</span><ArrowRight size={19} /></a>}
         <div className="signin-divider"><span />{t("หรือแวะดูก่อน")}<span /></div>
         <a className="signin-demo" href="/api/auth/demo"><Sparkles size={18} /><span>{t("ทดลองใช้ก่อน")}</span><ArrowRight size={18} /></a>
-        <p className="signin-hint"><ShieldCheck size={14} />{t("ใช้บัญชี Google ของคุณได้เลย ไม่ต้องตั้งรหัสผ่านใหม่")}</p>
+        <p className="signin-hint"><ShieldCheck size={14} />{localDev?"บัญชีทดสอบนี้แก้ไขข้อมูลได้ใน Docker Dev เท่านั้น":t("ใช้บัญชี Google ของคุณได้เลย ไม่ต้องตั้งรหัสผ่านใหม่")}</p>
       </section>
     </div>
     <footer className="signin-footer">MADE FOR YOUR JOURNEYS <span>✦</span> MADE TOGETHER</footer>

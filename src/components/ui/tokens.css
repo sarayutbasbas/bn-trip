@@ -1,0 +1,76 @@
+/* RouteRao foundations. Use semantic roles for component dimensions. */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --page-gutter: var(--space-4);
+  --card-gap: var(--space-3);
+  --page-end: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  --sheet-inline-padding: var(--space-4);
+
+  --page-title-size: clamp(24px, 6.4vw, 26px);
+  --cover-title-size: clamp(26px, 7vw, 28px);
+  --sheet-title-size: 19px;
+  --section-size: 17px;
+  --item-size: 16px;
+  --body-size: 14px;
+  --secondary-size: 13px;
+  --detail-size: 12px;
+  --label-size: 12px;
+  --caption-size: 11px;
+  --input-size: 16px;
+  --submit-size: 16px;
+
+  --sheet-radius: 28px;
+  --trip-radius: 20px;
+  --card-radius: 18px;
+  --thumbnail-radius: 14px;
+  --input-radius: 14px;
+  --button-radius: 14px;
+  --day-radius: 14px;
+  --pill-radius: 999px;
+  --control-size: 44px;
+  --compact-size: var(--control-size);
+  --dismiss-size: 52px;
+  --trip-cover-ratio: 16 / 9;
+  --trip-list-cover-ratio: 2 / 1;
+  --action-height: 48px;
+  --control-icon: 21px;
+  --section-icon: 20px;
+  --category-icon: 24px;
+  --icon-weight: 2;
+  --disabled-opacity: .48;
+
+  --favorite-color: #b51454;
+  --category-plan: #d94c0a;
+  --category-expenses: #087861;
+  --category-flights: #416cd3;
+  --category-insurance: #ac6b00;
+  --category-stays: #d53758;
+  --category-checklist: #8446ca;
+  --category-photos: #126fae;
+  --category-plan-image: #087e75;
+  --category-documents: #c5500a;
+  --category-contents: #25324b;
+}
+@media (min-width: 640px) {
+  :root { --page-gutter: var(--space-6); }
+}
+html.dark {
+  --favorite-color: #ff85b7;
+  --category-plan: #ff985e;
+  --category-expenses: #5bdabe;
+  --category-flights: #96b6ff;
+  --category-insurance: #ffce71;
+  --category-stays: #ff8fa7;
+  --category-checklist: #c99aff;
+  --category-photos: #7cc7ff;
+  --category-plan-image: #60dcd1;
+  --category-documents: #ffac70;
+  --category-contents: #d6d9e1;
+  --disabled-opacity: .62;
+}

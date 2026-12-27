@@ -1,3 +1,4 @@
+import { isDemoTrip } from "@/src/lib/demo-data";
 import { NextResponse } from "next/server";
 import { getSession } from "@/src/lib/auth";
 import { ensureLatestDatabaseSchema } from "@/src/lib/database-migrations";
@@ -43,8 +44,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "กรุณาเข้าสู่ระบบ" }, { status: 401 });
   try {
-    await ensureLatestDatabaseSchema();
     const { id } = await params;
+    if (session.isDemo) return isDemoTrip(id)
+      ? NextResponse.json({ items: [] })
+      : NextResponse.json({ error: "ไม่พบทริปนี้" }, { status: 404 });
+    await ensureLatestDatabaseSchema();
     if (!await getTripRole(id, session.userId)) return NextResponse.json({ error: "ไม่พบทริปนี้" }, { status: 404 });
     const result = await query(
       `SELECT id,trip_id,title,description,content_url,image_urls,storyboard,sort_order,created_at,updated_at

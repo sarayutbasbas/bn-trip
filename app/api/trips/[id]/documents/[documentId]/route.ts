@@ -3,7 +3,7 @@ import { head } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { logTripActivity } from "@/src/lib/activity";
 import { getSession } from "@/src/lib/auth";
-import { query, transaction } from "@/src/lib/db";
+import { query, transaction, afterSyncCommit } from "@/src/lib/db";
 import {
   DOCUMENT_QUOTA_BYTES, DOCUMENT_QUOTA_MESSAGE,
   documentExtension,
@@ -172,7 +172,7 @@ export async function PATCH(
       }
       const result = replacement
         ? await client.query<StoredDocument>(
-            `UPDATE trip_documents SET title=$3,stored_filename=$4,blob_url=$5,original_filename=$6,mime_type=$7,file_size=$8
+            `UPDATE trip_documents SET updated_at=now(),title=$3,stored_filename=$4,blob_url=$5,original_filename=$6,mime_type=$7,file_size=$8
              WHERE id=$1 AND trip_id=$2 RETURNING *`,
             [
               documentId,
@@ -186,14 +186,14 @@ export async function PATCH(
             ],
           )
         : await client.query<StoredDocument>(
-            "UPDATE trip_documents SET title=$3 WHERE id=$1 AND trip_id=$2 RETURNING *",
+            "UPDATE trip_documents SET updated_at=now(),title=$3 WHERE id=$1 AND trip_id=$2 RETURNING *",
             [documentId, id, title],
           );
       return result.rows[0];
     });
     orphan = null;
     if (replacement)
-      await deleteUpload(existing.stored_filename, existing.blob_url).catch(
+      await afterSyncCommit(()=>deleteUpload(existing.stored_filename, existing.blob_url)).catch(
         () => undefined,
       );
     await logTripActivity({
@@ -241,7 +241,7 @@ export async function DELETE(
   );
   if (!result.rowCount)
     return NextResponse.json({ error: "Not found" }, { status: 404 });
-  await deleteUpload(result.rows[0].stored_filename, result.rows[0].blob_url);
+  await afterSyncCommit(()=>deleteUpload(result.rows[0].stored_filename, result.rows[0].blob_url));
   await logTripActivity({
     tripId: id,
     actorUserId: access.session!.userId,

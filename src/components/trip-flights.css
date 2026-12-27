@@ -1,0 +1,730 @@
+.flight-segment-entry {
+  min-width: 0;
+  display: grid;
+}
+.flight-segment-entry > .flight-card {
+  margin-bottom: 0;
+}
+.flight-panel{position:relative;}
+.flight-passenger-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+.flight-passenger-summary>div{display:flex;flex-direction:column;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:8px}
+.flight-passenger-summary span,.flight-passenger-summary small{font-size:var(--detail-size);color:var(--muted)}
+.flight-passenger-summary strong{font-size:var(--detail-size)}
+.flight-passenger-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.flight-passenger-heading>div{min-width:0}
+.flight-passenger-heading small{display:block;margin-top:2px;color:var(--muted);font-size:var(--detail-size)}
+.flight-passenger-heading button{min-height:var(--control-size);padding:0 10px;border:1px solid var(--brand-border);border-radius:var(--pill-radius);color:var(--orange);background:var(--surface);font-size:var(--detail-size);font-weight:650}
+.flight-passenger-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:12px}
+.flight-passenger-picker label{min-width:0;min-height:52px;padding:7px;border:1px solid var(--border);border-radius:var(--input-radius);display:grid;grid-template-columns:36px minmax(0,1fr) 20px;align-items:center;gap:7px;background:var(--surface);cursor:pointer}
+.flight-passenger-picker label.selected{border-color:var(--orange);background:var(--brand-soft)}
+.flight-passenger-picker input{position:absolute;opacity:0;pointer-events:none}
+.flight-passenger-picker img,.flight-passenger-fallback{width:36px;height:36px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:var(--surface-3);font-size:var(--detail-size);font-style:normal}
+.flight-passenger-picker label>span:not(.flight-passenger-fallback){min-width:0;display:flex;flex-direction:column}
+.flight-passenger-picker strong,.flight-passenger-picker small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flight-passenger-picker strong{font-size:var(--caption-size)}
+.flight-passenger-picker small{color:var(--muted);font-size:var(--detail-size)}
+.flight-passenger-picker i{width:20px;height:20px;border:1px solid var(--line-strong);border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--surface-2);font-style:normal}
+.flight-passenger-picker .selected i{border-color:transparent;background:var(--brand-gradient)}
+.flight-passenger-row{display:grid;grid-template-columns:minmax(130px,1.3fr) repeat(3,minmax(90px,1fr));gap:7px;margin-top:8px}
+.flight-passenger-name{display:flex;align-items:center;gap:7px;min-width:0}
+.flight-passenger-name img,.flight-passenger-name>span{width:30px;height:30px;object-fit:cover;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--border);display:grid;place-items:center}
+.flight-passenger-name strong{font-size:var(--caption-size);overflow:hidden;text-overflow:ellipsis}
+.flight-panel .form-error{margin-bottom:12px}
+@media(max-width:600px){.flight-passenger-row{grid-template-columns:1fr 1fr}.flight-passenger-name{grid-column:1/-1}}
+.flight-reference-field{position:relative;z-index:1}
+.flight-reference-field:focus-within{z-index:16}
+.flight-reference-suggestions{top:calc(100% + 6px);min-width:100%;max-height:222px}
+.flight-reference-suggestions button{min-height:50px}
+.flight-reference-suggestions small{display:block}
+.flight-passengers{padding:10px}
+.flight-passenger-heading{margin-bottom:8px}
+.flight-passenger-picker{display:flex;overflow-x:auto;gap:7px;margin:0 -2px 8px;padding:0 2px 3px;scrollbar-width:none}
+.flight-passenger-picker::-webkit-scrollbar{display:none}
+.flight-passenger-picker label{min-width:142px;min-height:48px;flex:0 0 142px;padding:6px;grid-template-columns:32px minmax(0,1fr) 19px}
+.flight-passenger-picker img,.flight-passenger-fallback{width:32px;height:32px}
+.flight-passenger-details{margin-top:7px}
+.flight-passenger-details>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 16px}
+.flight-passenger-details>summary>small{color:var(--muted);font-size:var(--detail-size);white-space:nowrap}
+.flight-passenger-details .flight-passenger-name img,.flight-passenger-details .flight-passenger-name>span{width:28px;height:28px}
+.flight-passenger-fields{padding:0 8px 8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.flight-passenger-fields input{width:100%;min-width:0;height:42px;padding:0 10px;border:1px solid var(--border);border-radius:12px;color:var(--ink);background:var(--surface-2)}
+.flight-passenger-fields input:last-child{grid-column:1/-1}
+.flight-archive-watermark {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: max-content;
+  display: grid;
+  justify-items: center;
+  color: color-mix(in srgb, #4f8b87 78%, var(--muted));
+  opacity: .34;
+  pointer-events: none;
+  user-select: none;
+  transform: translate(-50%, -48%) rotate(-14deg);
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--surface-solid) 78%, transparent);
+}
+.flight-archive-watermark b {
+  font-size: clamp(29px, 9vw, 43px);
+  font-weight: 800;
+  line-height: .88;
+  letter-spacing: -.045em;
+  white-space: nowrap;
+}
+.flight-archive-watermark b:last-child {
+  font-size: clamp(24px, 7.5vw, 36px);
+  letter-spacing: -.025em;
+}
+.flight-panel .flight-card-compact {
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.flight-panel .flight-card-compact:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+.flight-passenger-info-list {
+  margin-top: 7px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.flight-passenger-info-group {
+  --passenger-accent: #ff6b00;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 6px;
+  border-radius: 9px;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--passenger-accent) 8%, var(--surface-solid));
+  font-size: var(--detail-size);
+}
+.flight-passenger-info-group:nth-child(4n + 2) {
+  --passenger-accent: #3b82f6;
+}
+.flight-passenger-info-group:nth-child(4n + 3) {
+  --passenger-accent: #20a85a;
+}
+.flight-passenger-info-group:nth-child(4n) {
+  --passenger-accent: #9b6be8;
+}
+.flight-passenger-info-details {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.flight-passenger-info-value {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.flight-passenger-info-value svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  color: var(--passenger-accent);
+}
+.flight-passenger-info-value > b {
+  font-weight: 650;
+}
+.flight-passenger-info-profile {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+.flight-passenger-info-profile {
+  padding: 2px;
+  display: grid;
+  place-items: center;
+  background: var(--passenger-accent);
+}
+.flight-passenger-info-profile img,
+.flight-passenger-info-profile i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  color: var(--ink);
+  background: var(--surface-solid);
+  font-size: var(--detail-size);
+  font-style: normal;
+  font-weight: 700;
+}
+.flight-passenger-stack {
+  padding-left: 5px;
+  display: flex;
+  flex: 0 0 auto;
+}
+.flight-passenger-stack img,
+.flight-passenger-stack > span,
+.flight-passenger-stack > b {
+  width: 27px;
+  height: 27px;
+  margin-left: -6px;
+  border: 2px solid var(--surface-solid);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  color: var(--muted);
+  background: var(--surface-3);
+  font-size: var(--detail-size);
+  font-weight: 650;
+}
+.flight-passenger-stack > b {
+  color: var(--orange);
+  background: var(--brand-soft);
+}
+.insurance-roster {
+  margin-bottom: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  display: grid;
+  gap: 8px;
+  background: transparent;
+  box-shadow: none;
+}
+.insurance-roster.is-complete {
+  border-color: transparent;
+  background: transparent;
+  margin-top: 12px;
+}
+.insurance-roster-head {
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+}
+.insurance-roster-head > div { display: grid; gap: 2px; }
+.insurance-roster-head strong { font-size: var(--detail-size); }
+.insurance-roster-head small { color: var(--muted); font-size: var(--detail-size); }
+.insurance-roster-head .travel-insurance-icon { position: relative; overflow: visible; }
+.insurance-roster-head .notification-dot { top: -2px; right: -2px; }
+.insurance-person-list {
+  padding-top: 0;
+  border-top: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.insurance-person-card {
+  position: relative;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--button-radius);
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  color: var(--ink);
+  background: var(--surface-solid);
+  overflow: visible;
+}
+.insurance-person-card > img,
+.insurance-person-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--muted) 32%, var(--surface-solid));
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  color: var(--orange);
+  background: var(--brand-soft);
+  font-size: var(--detail-size);
+  font-weight: 700;
+}
+.insurance-person-copy { min-width: 0; display: grid; gap: 2px; }
+.insurance-person-copy strong,
+.insurance-person-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insurance-person-copy strong { font-size: var(--caption-size); }
+.insurance-person-copy small { color: var(--muted); font-size: var(--detail-size); }
+.insurance-person-card > svg {
+  width: 34px;
+  height: 34px;
+  padding: 8px;
+  border-radius: 50%;
+  justify-self: center;
+  color: var(--orange);
+  background: var(--brand-soft);
+}
+.insurance-person-card > .insurance-complete-icon {
+  color: #20a85a;
+  background: color-mix(in srgb, #20a85a 12%, var(--surface-solid));
+}
+.insurance-person-card .notification-dot { top: 5px; right: 5px; }
+.insurance-policy-summary {
+  margin-top: 4px;
+  display: grid;
+  gap: 4px;
+}
+.insurance-policy-summary i {
+  min-width: 0;
+  padding: 5px 7px;
+  border-radius: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px;
+  background: var(--surface-3);
+  font-style: normal;
+}
+.insurance-policy-summary b,
+.insurance-policy-summary em {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--detail-size);
+  font-style: normal;
+}
+.insurance-policy-summary em { color: var(--muted); }
+.insurance-declined-toggle {
+  margin-bottom: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  background: var(--surface-2);
+}
+.insurance-declined-toggle.selected {
+  border-color: color-mix(in srgb, var(--orange) 42%, var(--border));
+  background: var(--surface-2);
+}
+.insurance-declined-toggle .split-checkmark {
+  border-color: var(--line-strong);
+  background: var(--surface-solid);
+  box-shadow: none;
+}
+.insurance-declined-toggle > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.insurance-declined-toggle > input:checked + .split-checkmark {
+  border-color: transparent;
+  background: var(--brand-gradient);
+  box-shadow: 0 5px 12px rgba(255, 92, 13, 0.23);
+}
+.insurance-declined-toggle > input:checked + .split-checkmark::after {
+  opacity: 1;
+  transform: rotate(-45deg) scale(1);
+}
+.insurance-declined-toggle > input:focus-visible + .split-checkmark {
+  outline: none; box-shadow: inset 0 0 0 2px var(--orange);
+  outline-offset: 2px;
+}
+.insurance-declined-toggle > span:last-child { display: grid; gap: 2px; }
+.insurance-declined-toggle strong { font-size: var(--caption-size); }
+.insurance-declined-toggle small { color: var(--muted); font-size: var(--detail-size); }
+.insurance-document-link {
+  min-width: 0;
+  padding: 10px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  background: var(--surface-3);
+}
+.insurance-document-list {
+  display: grid;
+  gap: var(--space-2);
+}
+.insurance-document-link > span { min-width: 0; display: grid; gap: 2px; }
+.insurance-document-link strong,
+.insurance-document-link small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insurance-document-link strong { font-size: var(--caption-size); }
+.insurance-document-link small { color: var(--muted); font-size: var(--detail-size); }
+.insurance-passengers { margin-top: 0; }
+.insurance-policy-list {
+  display: grid;
+  gap: var(--space-3);
+}
+.insurance-policy-card {
+  position: relative;
+  padding: 11px;
+  border: 0;
+  border-radius: 15px;
+  display: grid;
+  gap: 10px;
+  background: var(--surface-2);
+  box-shadow: none;
+}
+.insurance-policy-card-head {
+  min-height: 32px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.insurance-policy-card-head strong {
+  color: var(--ink);
+  font-size: var(--detail-size);
+  font-weight: 650;
+}
+.insurance-policy-card-head button {
+  width: var(--control-size);
+  height: var(--control-size);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #ff3b30;
+  background: color-mix(in srgb, #ff3b30 9%, transparent);
+}
+.insurance-policy-card .field input {
+  color: #1c1c1e;
+  background: #fff;
+  box-shadow: none;
+}
+.insurance-policy-card .field input:focus {
+  color: #1c1c1e;
+  background: #fff;
+}
+.insurance-policy-card .field input::placeholder { color: #8e8e93; }
+.insurance-add-policy { width: 100%; }
+.insurance-policy-person {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.insurance-policy-person img,
+.insurance-policy-person > span {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  color: var(--orange);
+  background: var(--brand-soft);
+  font-size: var(--detail-size);
+  font-weight: 700;
+}
+.insurance-policy-person strong {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--caption-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.insurance-policy-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.insurance-policy-document .flight-document-picker {
+  width: 100%;
+  margin-bottom: 0;
+}
+.insurance-policy-document .flight-document-picker.document-file-picker {
+  padding: 11px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.insurance-policy-document .document-file-picker > span:last-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.insurance-policy-document .document-file-picker strong {
+  max-width: 100%;
+  white-space: nowrap;
+}
+.insurance-upload-box .flight-document-heading h3 > small {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: var(--detail-size);
+  font-weight: 500;
+}
+.insurance-upload-box {
+  padding: 11px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--surface);
+}
+.insurance-title-input {
+  min-height: 46px;
+  padding-left: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.insurance-title-input > span {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: var(--detail-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.insurance-title-input > input {
+  min-width: 0;
+  height: 44px;
+  padding: 0 10px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.flight-ticket-price {
+  color: var(--orange);
+  background: var(--brand-soft) !important;
+  font-weight: 700;
+}
+.flight-passenger-editor {
+  margin-top: 7px;
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--surface);
+}
+.flight-booking-details {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.flight-booking-details .form-row,
+.flight-booking-details .field,
+.flight-booking-details input {
+  width: 100%;
+  min-width: 0;
+}
+.flight-booking-heading {
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.flight-booking-heading strong {
+  font-size: var(--detail-size);
+  font-weight: 650;
+}
+.flight-booking-heading small {
+  color: var(--muted);
+  font-size: var(--detail-size);
+}
+.flight-passenger-editor-head {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.flight-passenger-editor .flight-passenger-fields {
+  padding: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.flight-passenger-editor .flight-passenger-fields label {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.flight-passenger-editor .flight-passenger-fields label > span {
+  color: var(--muted);
+  font-size: var(--detail-size);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.flight-passenger-editor .flight-passenger-fields .flight-passenger-meal-field {
+  grid-column: 1 / -1;
+}
+.flight-passenger-editor .flight-passenger-fields input {
+  font-size: 16px;
+}
+.flight-page .flight-toolbar,
+.insurance-page .flight-toolbar { margin:12px 2px 16px; }
+.flight-page .flight-toolbar h2,
+.insurance-page .flight-toolbar h2 { font-size:var(--section-size);font-weight:720;line-height:1.25;letter-spacing:-.035em; }
+.flight-page .flight-toolbar .page-sub,
+.insurance-page .flight-toolbar .page-sub { margin-top:2px;font-size:var(--detail-size);line-height:1.45; }
+.flight-page .flight-panel { padding-bottom:0; }
+.flight-journey-heading { margin:var(--space-4) 0 var(--space-2);display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:9px; }
+.flight-journey-heading > span { width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:var(--flight-journey-accent);background:var(--flight-journey-soft); }
+.flight-journey-heading > div { min-width:0;display:grid;gap:1px; }
+.flight-journey-heading h3 { margin:0;font-size:16px;line-height:1.3;font-weight:700; }
+.flight-journey-heading small { color:var(--muted);font-size:var(--caption-size); }
+.flight-journey-heading > b { padding:6px 9px;border-radius:var(--pill-radius);color:#188568;background:#e7f8f1;font-size:var(--detail-size);font-weight:700; }
+.flight-page .flight-card-compact { padding:var(--space-3);border:.5px solid var(--line);border-left:4px solid var(--flight-journey-accent);border-radius:var(--card-radius);background:var(--surface-solid);box-shadow:0 6px 18px rgba(35,42,53,.08); }
+.flight-page .flight-group .flight-route-path,
+.flight-page .flight-group .flight-route-label { color:var(--flight-journey-accent); }
+.flight-page .flight-group .flight-route-track > span { background:color-mix(in srgb,var(--flight-journey-accent) 38%,transparent); }
+.flight-page .flight-group .flight-card-compact:focus-visible { outline-color:var(--flight-journey-accent); }
+.flight-page .flight-card-compact::after { display:block; }
+.flight-page .flight-card-compact::before { display:none; }
+.flight-page .flight-card-identity { gap:8px; }
+.flight-page .flight-card-compact:not(.is-past-flight) .flight-card-top { grid-template-columns:minmax(0,1fr) auto var(--control-size); }
+.flight-page .flight-route-compact { margin-top:var(--space-3); }
+.flight-page .flight-terminal-grid { background:#f7f8fa; }
+.flight-page .flight-passenger-info-group { background:#f7f8fa; }
+html.dark .flight-page .flight-card-compact { background:#1c1c1e;box-shadow:0 7px 20px rgba(0,0,0,.3); }
+html.dark .flight-page .flight-terminal-grid,
+html.dark .flight-page .flight-passenger-info-group { color:#a1a1a6;background:#2c2c2e; }
+html.dark .flight-page .flight-terminal-grid b,
+html.dark .flight-page .flight-passenger-info-value > b { color:#e5e5ea; }
+.insurance-page { padding-bottom:0; }
+.insurance-page .insurance-roster { gap:12px; }
+.insurance-page .insurance-roster-head { min-height:82px;padding:14px;border:1px solid color-mix(in srgb,var(--orange) 18%,var(--line));border-radius:18px;background:linear-gradient(125deg,#fff8f1,#fff1e3);box-shadow:0 7px 20px rgba(80,45,20,.07); }
+.insurance-page .insurance-roster.is-complete .insurance-roster-head { border-color:#c9ecdd;background:linear-gradient(125deg,#f4fffa,#e9faf3); }
+.insurance-page .insurance-roster-head > b { margin-left:auto;width:48px;height:48px;border:5px solid color-mix(in srgb,var(--orange) 23%,#fff);border-radius:50%;display:grid;place-items:center;color:var(--orange);background:#fff;font-size:var(--detail-size); }
+.insurance-page .insurance-roster.is-complete .insurance-roster-head > b { border-color:#bfe9d9;color:#188568; }
+.insurance-page .travel-insurance-icon { color:#fff;background:var(--brand-gradient); }
+.insurance-page .insurance-roster.is-complete .travel-insurance-icon { color:#fff;background:linear-gradient(145deg,#21b98b,#76dec0); }
+.insurance-page .insurance-roster-head strong { font-size:var(--secondary-size); }
+.insurance-page .insurance-person-list { gap:var(--space-2); }
+.insurance-page .insurance-person-card { min-height:70px;padding:10px;border-color:var(--line);border-radius:var(--card-radius);background:#fff;box-shadow:0 5px 16px rgba(35,42,53,.06); }
+.insurance-page .insurance-person-card.is-complete { border-color:#c8eadd;background:linear-gradient(110deg,#fff,#f3fcf8); }
+.insurance-page .insurance-person-card.is-declined { border-color:#e3e5e8;background:#fafafa; }
+.insurance-page .insurance-person-card.is-incomplete { border-style:dashed;border-color:#ffc29f;background:#fff8f3; }
+.insurance-state-label { width:max-content;margin-top:4px;padding:3px 7px;border-radius:var(--pill-radius);font-size:var(--detail-size);font-weight:700; }
+.insurance-state-label.missing { color:var(--orange);background:#ffe9d9; }
+.insurance-state-label.declined { color:#6e6e73;background:#ececef; }
+.insurance-domestic-note { min-height:190px;padding:26px;border:1px dashed var(--line-strong);border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;color:var(--muted);text-align:center; }
+.insurance-domestic-note > svg { color:var(--orange); }
+.insurance-domestic-note strong { color:var(--ink);font-size:15px; }
+.insurance-domestic-note span { font-size:var(--detail-size); }
+html.dark .insurance-page .insurance-roster-head {
+  border-color:rgba(255,138,53,.28);
+  background:linear-gradient(125deg,rgba(255,107,0,.18),rgba(45,27,19,.82));
+  box-shadow:0 8px 22px rgba(0,0,0,.26);
+}
+html.dark .insurance-page .insurance-roster.is-complete .insurance-roster-head {
+  border-color:rgba(70,220,162,.3);
+  background:linear-gradient(125deg,rgba(22,109,78,.34),rgba(18,48,38,.82));
+}
+html.dark .insurance-page .insurance-roster-head > b {
+  border-color:rgba(255,154,72,.25);
+  color:var(--orange-2);
+  background:#262628;
+}
+html.dark .insurance-page .insurance-roster.is-complete .insurance-roster-head > b {
+  border-color:rgba(76,220,166,.28);
+  color:#77e3b9;
+  background:#17372c;
+}
+html.dark .insurance-page .insurance-person-card {
+  border-color:rgba(255,255,255,.14);
+  color:var(--ink);
+  background:#1c1c1e;
+  box-shadow:0 7px 18px rgba(0,0,0,.3);
+}
+html.dark .insurance-page .insurance-person-card.is-complete {
+  border-color:rgba(70,220,162,.25);
+  background:linear-gradient(110deg,#1c1c1e,#153128);
+}
+html.dark .insurance-page .insurance-person-card.is-declined {
+  border-color:rgba(255,255,255,.12);
+  background:#242426;
+}
+html.dark .insurance-page .insurance-person-card.is-incomplete {
+  border-color:rgba(255,143,67,.36);
+  background:linear-gradient(110deg,#1c1c1e,#342218);
+}
+html.dark .insurance-state-label.missing {
+  color:#ffad66;
+  background:rgba(255,107,0,.18);
+}
+html.dark .insurance-state-label.declined {
+  color:#c7c7cc;
+  background:rgba(142,142,147,.2);
+}
+html.dark .insurance-person-card.is-complete {
+  --card-glass-accent-layer: linear-gradient(110deg,transparent,rgba(22,109,78,.18));
+}
+html.dark .insurance-person-card.is-incomplete {
+  --card-glass-accent-layer: linear-gradient(110deg,transparent,rgba(255,122,26,.12));
+}
+.flight-page .flight-group {
+  margin-top: 16px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb,var(--flight-journey-accent) 32%,var(--line));
+  border-radius: 22px;
+  background: color-mix(in srgb,var(--flight-journey-soft) 65%,var(--surface-solid));
+}
+
+/* Ticket header, route and perforated boarding stub */
+html .flight-page .flight-group {--flight-journey-accent:var(--orange);}
+html .flight-page .flight-group.journey-return {--flight-journey-accent:var(--chart-second,#168476);}
+html .flight-page .flight-group.journey-internal {--flight-journey-accent:var(--chart-third,#6960c4);}
+html .flight-page .flight-group .flight-card-compact {
+  position:relative;isolation:isolate;overflow:hidden;padding:0 12px 9px;
+  border:1px solid var(--line);border-radius:16px;background:var(--surface-solid);
+  box-shadow:0 4px 12px #1420320a;
+}
+html .flight-page .flight-group .flight-card-compact::after {display:none;}
+html .flight-page .flight-card-compact .flight-card-top {
+  margin:0 -12px;padding:4px 12px;min-height:50px;gap:6px;
+  background:linear-gradient(110deg,color-mix(in srgb,var(--flight-journey-accent) 15%,var(--surface-solid)),var(--surface-2));
+}
+html .flight-page .flight-card-compact .flight-number strong {font-size:16px;line-height:1.25;letter-spacing:.01em;}
+html .flight-page .flight-card-compact .flight-number span {font-size:11px;line-height:1.35;}
+html .flight-page .flight-card-compact .flight-status {font-size:11px;padding:4px 7px;}
+html .flight-page .flight-card-compact .flight-route-compact {margin:10px 0 8px;gap:4px;grid-template-columns:minmax(0,1fr) minmax(80px,30%) minmax(0,1fr);}
+html .flight-page .flight-airport-block {display:flex;flex-direction:column;align-items:flex-start;gap:3px;}
+html .flight-page .flight-airport-block.is-arrival {align-items:flex-end;}
+html .flight-page .flight-airport-block .flight-route-label {display:none;}
+html .flight-page .flight-airport-block strong {font-size:clamp(20px,5.7vw,25px);letter-spacing:.03em;line-height:1.08;}
+html .flight-page .flight-airport-block b {font-size:16px;line-height:1.2;font-variant-numeric:tabular-nums;}
+html .flight-page .flight-airport-block em {font-size:11px;line-height:1.35;max-width:100%;}
+html .flight-page .flight-terminal-grid {
+  position:relative;margin:8px -12px 0;padding:8px 12px 2px;border-radius:0;
+  border-top:1px dashed color-mix(in srgb,var(--flight-journey-accent) 48%,var(--line));background:transparent;
+}
+html .flight-page .flight-terminal-grid::before,html .flight-page .flight-terminal-grid::after{
+  content:"";position:absolute;left:-7px;top:-7px;width:13px;height:13px;border-radius:50%;background:var(--bg);box-shadow:0 0 0 1px var(--line);
+}
+html .flight-page .flight-terminal-grid::after {left:auto;right:-7px;}
+html .flight-page .flight-terminal-grid > span {font-size:12px;gap:2px;line-height:1.4;}
+html .flight-page .flight-terminal-grid b {font-size:12px;font-weight:650;}
+html .flight-page .ux-boarding {min-height:0;margin:5px 0;padding:5px 10px;font-size:12px;border-radius:10px;}
+html .flight-page .flight-passenger-info-group {background:var(--surface-2);padding:6px 8px;}
+html .insurance-page .insurance-roster .insurance-roster-head {
+  padding:16px;gap:10px;border-radius:18px;border:1px solid var(--line);color:var(--ink);
+  background:linear-gradient(100deg,var(--surface-solid) 15%,color-mix(in srgb,var(--surface-solid) 88%,transparent) 60%,transparent),var(--art,url("./ui/peaks.svg")) center/cover;
+}
+html .insurance-page .insurance-roster .travel-insurance-icon {background:var(--brand-gradient);color:white;width:42px;height:42px;border-radius:14px;}
+html .insurance-page .insurance-roster .insurance-roster-head > b {border:3px solid var(--orange);background:var(--surface-solid);color:var(--ink);font-size:14px;}
+html .insurance-page .insurance-roster-head strong {font-size:17px;line-height:1.35;color:var(--ink);}
+html .insurance-page .insurance-person-list {gap:12px;}
+html .insurance-page .insurance-person-list .insurance-person-card {
+  padding:12px;gap:12px;background:var(--surface-solid);border:1px solid var(--line);border-radius:16px;min-height:72px;
+}
+html .insurance-page .insurance-person-copy strong {font-size:15px;line-height:1.45;color:var(--ink);}
+html .insurance-page .insurance-person-copy :is(small,i,.insurance-state-label) {font-size:12px;line-height:1.5;color:var(--muted);}
+html .insurance-page .insurance-person-list .insurance-person-card > svg {color:var(--orange);}
+html .insurance-page .insurance-person-avatar {background:var(--brand-soft);}
+html .insurance-sheet .insurance-policy-card {padding:14px;border-radius:16px;background:var(--surface-2);border-color:var(--line);}
+html .insurance-sheet .insurance-policy-card-head {font-size:15px;color:var(--ink);}
+html .insurance-sheet .insurance-add-policy {border-color:var(--orange);background:var(--brand-soft);color:var(--orange);font-size:14px;}
+
+html .flight-page .flight-passenger-info-group {width:100%;--passenger-accent:var(--orange);}
+html .flight-page .flight-passenger-info-details {flex-wrap:wrap;gap:6px 12px;white-space:normal;}
+html .flight-page .flight-passenger-info-value {flex:none;max-width:100%;gap:4px;}
+html .flight-page .flight-passenger-info-value b {overflow-wrap:anywhere;}
+html .insurance-page .trip-section-empty {border-color:var(--line);background:linear-gradient(165deg,var(--brand-soft),var(--surface-solid) 60%);}

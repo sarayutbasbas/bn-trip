@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/src/lib/auth";
-import { query, transaction } from "@/src/lib/db";
+import { query, transaction, syncCreateId } from "@/src/lib/db";
 import { getTripRole } from "@/src/lib/trip-access";
 import { logTripActivity } from "@/src/lib/activity";
 import { inferChecklistCategoryIcon } from "@/src/lib/checklist-category-icons";
@@ -53,10 +53,10 @@ export async function POST(
         const inserted = [];
         for (const master of masters.rows) {
           const result = await client.query(
-            `INSERT INTO trip_checklist_items (trip_id,title,master_item_id,category_name,sort_order,created_by)
-          VALUES ($1,$2,$3,$4,COALESCE((SELECT max(sort_order)+1 FROM trip_checklist_items WHERE trip_id=$1),0),$5)
+            `INSERT INTO trip_checklist_items (id,trip_id,title,master_item_id,category_name,sort_order,created_by)
+          VALUES (COALESCE($6::uuid,gen_random_uuid()),$1,$2,$3,$4,COALESCE((SELECT max(sort_order)+1 FROM trip_checklist_items WHERE trip_id=$1),0),$5)
           ON CONFLICT (trip_id,master_item_id) WHERE master_item_id IS NOT NULL DO NOTHING RETURNING *`,
-            [id, master.title, master.id, master.category_name, session.userId],
+            [id, master.title, master.id, master.category_name, session.userId,syncCreateId()],
           );
           if (result.rows[0]) inserted.push(result.rows[0]);
         }
@@ -123,8 +123,8 @@ export async function POST(
           [session.userId, personalCategoryId, input.title],
         );
       const inserted = await client.query(
-        `INSERT INTO trip_checklist_items (trip_id,title,master_item_id,category_name,assigned_user_id,sort_order,created_by)
-        VALUES ($1,$2,$3,$4,$5,COALESCE((SELECT max(sort_order)+1 FROM trip_checklist_items WHERE trip_id=$1),0),$6)
+        `INSERT INTO trip_checklist_items (id,trip_id,title,master_item_id,category_name,assigned_user_id,sort_order,created_by)
+        VALUES (COALESCE($7::uuid,gen_random_uuid()),$1,$2,$3,$4,$5,COALESCE((SELECT max(sort_order)+1 FROM trip_checklist_items WHERE trip_id=$1),0),$6)
         ON CONFLICT (trip_id,master_item_id) WHERE master_item_id IS NOT NULL DO NOTHING RETURNING *`,
         [
           id,
@@ -133,6 +133,7 @@ export async function POST(
           category.rows[0].name,
           input.assignedUserId || null,
           session.userId,
+          syncCreateId(),
         ],
       );
       return inserted.rows[0];

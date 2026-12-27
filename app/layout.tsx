@@ -8,6 +8,8 @@ import "@fontsource/ibm-plex-sans/latin-500.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";
 import "@fontsource/ibm-plex-sans/latin-700.css";
 import "./globals.css";
+import "../src/components/ui/art.css";
+import { AppLaunchScreen } from "@/src/components/app-launch-screen";
 import { AppGlassScene } from "@/src/components/app-glass-scene";
 import { PwaRuntime } from "@/src/components/pwa-runtime";
 import { GlobalFormValidationDialog } from "@/src/components/form-error-dialog";
@@ -39,6 +41,8 @@ export const viewport: Viewport = {
 
 const themeScript = `
   try {
+    const art = localStorage.getItem("bn-art");
+    if (art && ["christmas","halloween","songkran","snow","beach","japan","china"].includes(art)) document.documentElement.dataset.art = art;
     const saved = localStorage.getItem('bn-theme');
     const dark = saved === 'dark' || (!saved && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.classList.toggle('dark', dark);
@@ -54,6 +58,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
+        <AppLaunchScreen />
         <AppGlassScene>{children}</AppGlassScene>
         <GlobalFormValidationDialog />
         <PwaRuntime />

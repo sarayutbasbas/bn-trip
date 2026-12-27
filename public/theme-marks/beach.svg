@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<style>
+@media(prefers-reduced-motion:no-preference){
+#glints{animation:light 3.5s ease-in-out infinite}
+#plane{animation:fly 6s ease-in-out infinite}
+#shine{animation:shine 7s ease-in-out infinite}
+}
+@keyframes light{50%{opacity:.2;transform:translateY(4px)}}
+@keyframes fly{50%{transform:translate(4px,-4px)}}
+@keyframes shine{0%,56%{transform:translateX(-100px)}100%{transform:translateX(170px)}}
+</style>
+<defs><linearGradient id="sky" x2=".25" y2="1"><stop stop-color="#ff9664"/><stop offset="1" stop-color="#e05f5e"/></linearGradient>
+<clipPath id="frame"><rect x="3" y="3" width="94" height="94" rx="29"/></clipPath></defs>
+<g clip-path="url(#frame)"><rect width="100" height="100" fill="url(#sky)"/>
+<circle cx="64" cy="44" r="21" fill="#fff0a2"/><path fill="#36cfbb" d="M0 57H100V90H0Z"/><path fill="#074954" d="M49 77Q42 42 31 33Q34 51 42 77M32 35Q13 24 5 43L31 35Q13 37 18 55L33 36Q52 38 55 47Q53 30 35 32Q47 22 56 26Q44 12 31 30Q24 12 13 20Z"/>
+<path d="M0 60Q34 78 100 61V100H0Z" fill="#005974"/>
+<path fill="none" stroke="#ffecbd" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 5" d="M15 72Q35 94 62 75"/>
+<g fill="white" id="plane"><path d="M67 72 57 68 61 65 72 67 80 60Q87 56 83 64L75 72 76 83 73 86 69 76 63 80 58 79 61 76Z"/></g>
+<g id="glints" fill="#fff9dd"><path transform="translate(23 25) scale(0.8)" d="M0-6 1.5-1.5 6 0 1.5 1.5 0 6-1.5 1.5-6 0-1.5-1.5Z"/><path transform="translate(76 20) scale(0.65)" d="M0-6 1.5-1.5 6 0 1.5 1.5 0 6-1.5 1.5-6 0-1.5-1.5Z"/><path transform="translate(81 43) scale(0.45)" d="M0-6 1.5-1.5 6 0 1.5 1.5 0 6-1.5 1.5-6 0-1.5-1.5Z"/><path transform="translate(18 54) scale(0.48)" d="M0-6 1.5-1.5 6 0 1.5 1.5 0 6-1.5 1.5-6 0-1.5-1.5Z"/></g>
+<path id="shine" fill="white" opacity=".2" d="M-50 110 0-10H19L-31 110Z" transform="translate(-90)"/>
+</g><rect x="4" y="4" width="92" height="92" rx="28" fill="none" stroke="#fff1cb" stroke-opacity=".55" stroke-width="2"/>
+</svg>

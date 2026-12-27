@@ -20,6 +20,7 @@ test("statistics canonicalize English-only or custom IDs to the same Thai city",
   const english=canonicalTripDestination({id:"legacy:kyoto",nameEn:"Kyoto"},"JP");
   const thai=canonicalTripDestination({id:"custom:เกียวโต",nameTh:"เกียวโต"},"JP");
   assert.equal(english.id,thai.id);
+  assert.ok("nameTh" in english);
   assert.equal(english.nameTh,"เกียวโต");
   const unknown={id:"custom:unknown",nameEn:"Unknown village"};
   assert.equal(canonicalTripDestination(unknown,"JP"),unknown);

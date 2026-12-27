@@ -1,3 +1,4 @@
+import {syncCreateId} from "@/src/lib/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/src/lib/auth";
@@ -24,8 +25,8 @@ export async function GET(){
 export async function POST(request:Request){
   const session=await getSession();if(!session)return NextResponse.json({error:"Unauthorized"},{status:401});if(session.isDemo)return NextResponse.json({error:"Demo mode is read-only",loginRequired:true},{status:403});
   try{const input=createSchema.parse(await request.json());
-    if(input.kind==="category"){const result=await query(`INSERT INTO checklist_master_categories (user_id,name,icon_key,sort_order) VALUES ($1,$2,$3,COALESCE((SELECT max(sort_order)+1 FROM checklist_master_categories WHERE user_id=$1),0)) RETURNING *`,[session.userId,input.name,input.iconKey||inferChecklistCategoryIcon(input.name)]);return NextResponse.json(result.rows[0],{status:201})}
+    if(input.kind==="category"){const result=await query(`INSERT INTO checklist_master_categories (id,user_id,name,icon_key,sort_order) VALUES (COALESCE($4::uuid,gen_random_uuid()),$1,$2,$3,COALESCE((SELECT max(sort_order)+1 FROM checklist_master_categories WHERE user_id=$1),0)) RETURNING *`,[session.userId,input.name,input.iconKey||inferChecklistCategoryIcon(input.name),syncCreateId()]);return NextResponse.json(result.rows[0],{status:201})}
     const category=await query("SELECT 1 FROM checklist_master_categories WHERE id=$1 AND user_id=$2",[input.categoryId,session.userId]);if(!category.rowCount)return NextResponse.json({error:"ไม่พบหมวดหมู่"},{status:404});
-    const result=await query(`INSERT INTO checklist_master_items (user_id,category_id,title,sort_order) VALUES ($1,$2,$3,COALESCE((SELECT max(sort_order)+1 FROM checklist_master_items WHERE category_id=$2),0)) RETURNING *`,[session.userId,input.categoryId,input.title]);return NextResponse.json(result.rows[0],{status:201});
+    const result=await query(`INSERT INTO checklist_master_items (id,user_id,category_id,title,sort_order) VALUES (COALESCE($4::uuid,gen_random_uuid()),$1,$2,$3,COALESCE((SELECT max(sort_order)+1 FROM checklist_master_items WHERE category_id=$2),0)) RETURNING *`,[session.userId,input.categoryId,input.title,syncCreateId()]);return NextResponse.json(result.rows[0],{status:201});
   }catch(error){return NextResponse.json({error:(error as {code?:string}).code==="23505"?"มีรายการนี้อยู่ใน Master แล้ว":"ข้อมูลไม่ถูกต้อง"},{status:400})}
 }

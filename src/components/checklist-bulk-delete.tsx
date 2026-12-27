@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { CloseButton } from "@/src/components/ui/buttons";
+import { DecisionDialog } from "@/src/components/decision-dialog";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, CheckCheck, CircleOff, ListChecks, Trash2, X } from "lucide-react";
+import { AlertTriangle, CheckCheck, CircleOff, ListChecks, Trash2 } from "lucide-react";
 import { completeChecklistSelection, deleteChecklistSelection, uncompleteChecklistSelection } from "@/src/lib/delete-checklist-selection";
 
 export function useChecklistSelection() {
@@ -31,11 +33,6 @@ export function ChecklistBulkDelete({ selection, visibleIds, allIds, itemUrl, on
   const lock = useRef(false);
   const selected = selection.selected.filter(id => allIds.includes(id));
   const allVisible = visibleIds.length > 0 && visibleIds.every(id => selected.includes(id));
-  useEffect(() => {
-    if (!confirm) return;
-    document.documentElement.classList.add("confirm-open");
-    return () => document.documentElement.classList.remove("confirm-open");
-  }, [confirm]);
   async function remove() {
     if (lock.current || !selected.length) return;
     lock.current = true;
@@ -87,22 +84,26 @@ export function ChecklistBulkDelete({ selection, visibleIds, allIds, itemUrl, on
           {scope === "trip" && onCompleted ? <button type="button" className="checklist-bulk-complete" disabled={selection.busy || !selected.length} onClick={() => void complete()}><CheckCheck size={18}/>check ทั้งหมด</button> : null}
           {scope === "trip" && onUncompleted ? <button type="button" className="checklist-bulk-uncomplete" disabled={selection.busy || !selected.length} onClick={() => void uncomplete()}><CircleOff size={18}/>uncheck ทั้งหมด</button> : null}
           <button type="button" className="checklist-bulk-remove" disabled={selection.busy || !selected.length} onClick={() => setConfirm(true)}><Trash2 size={18}/>ลบ</button>
-          <button type="button" className="checklist-bulk-close" aria-label="ยกเลิกการเลือกรายการ" disabled={selection.busy} onClick={() => { selection.close(); setError(""); }}><X size={18}/></button>
+          <CloseButton type="button" className="checklist-bulk-close" aria-label="ยกเลิกการเลือกรายการ" disabled={selection.busy} onClick={() => { selection.close(); setError(""); }} />
         </div>
       </>}
     </div>
     {error ? <p className="workspace-error" role="alert">{error}</p> : null}
-    {confirm && createPortal(<div className="confirm-backdrop" onClick={event => { if (event.target === event.currentTarget && !selection.busy) setConfirm(false); }}>
-      <div className="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby={`bulk-delete-${scope}`}>
-        <span className="confirm-icon"><AlertTriangle size={22}/></span>
-        <h2 id={`bulk-delete-${scope}`}>ลบ {selected.length} รายการ?</h2>
-        <p>{scope === "master" ? "ลบรายการที่เลือกออกจาก Master Checklist โดยไม่ลบรายการที่เพิ่มไว้ในทริปแล้ว" : "ลบรายการที่เลือกออกจากทริปนี้ โดยไม่ลบรายการใน Master Checklist"}</p>
-        <div className="confirm-actions">
-          <button type="button" className="confirm-cancel" disabled={selection.busy} onClick={() => setConfirm(false)}>ยกเลิก</button>
-          <button type="button" className="confirm-delete" disabled={selection.busy} onClick={() => void remove()}>{selection.busy ? "กำลังลบ…" : "ยืนยันลบ"}</button>
-        </div>
-      </div>
-    </div>, document.body)}
+    {confirm && createPortal(<DecisionDialog
+      heading={<>ลบ {selected.length} รายการ?</>}
+      description={
+        scope === "master"
+          ? "ลบรายการที่เลือกออกจาก Master Checklist โดยไม่ลบรายการที่เพิ่มไว้ในทริปแล้ว"
+          : "ลบรายการที่เลือกออกจากทริปนี้ โดยไม่ลบรายการใน Master Checklist"
+      }
+      icon={<AlertTriangle size={22} />}
+      titleId={`bulk-delete-${scope}`}
+      cancelLabel="ยกเลิก"
+      onCancel={() => setConfirm(false)}
+      confirmLabel={selection.busy ? "กำลังลบ…" : "ยืนยันลบ"}
+      onConfirm={() => void remove()}
+      disabled={selection.busy}
+    />, document.body)}
   </>;
 }
 

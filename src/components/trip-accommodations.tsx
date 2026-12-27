@@ -1,4 +1,13 @@
 "use client";
+import { CashOption, PaymentOption } from "./ui/payment-option";
+import { MoneyInput } from "./ui/money-input";
+import "./trip-accommodations.css";
+import { NativePicker } from "./ui/native-picker";
+import {TripFavoriteButton} from "./trip-favorite-button";
+import { AddButton, CompactDeleteButton } from "@/src/components/ui/buttons";
+import { DecisionDialog } from "@/src/components/decision-dialog";
+
+import {useEditorDraft,useReopenDraft} from "./editor-draft";
 import { ExpensePeopleFields } from "./expense-people-fields";
 import { useGuestRemoval } from "./guest-removal";
 import { useExpenseGuests, EXPENSE_GUESTS_CHANGED_EVENT } from "./use-expense-guests";
@@ -8,20 +17,7 @@ import { accommodationPaymentStatus, bangkokDate } from "@/src/lib/accommodation
 
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  BedDouble,
-  CalendarDays,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  CreditCard,
-  Heart,
-  ImagePlus,
-  MapPin,
-  Plus,
-  ReceiptText,
-  Trash2,
-} from "lucide-react";
+import { BedDouble, CalendarDays, CheckCircle2, ChevronDown, Clock, CreditCard, ImagePlus, MapPin, ReceiptText, Trash2 } from "lucide-react";
 import { BottomSheet } from "@/src/components/bottom-sheet";
 import { AttachmentPreviewOverlay } from "@/src/components/attachment-preview-overlay";
 import { FormErrorDialog } from "@/src/components/form-error-dialog";
@@ -54,6 +50,8 @@ type Card = {
   nickname: string;
   brand?: "visa" | "mastercard" | "jcb" | "unionpay" | "amex" | null;
   last_four: string;
+  owner_id?: string;
+  owner_avatar_url?: string | null;
   owner_name?: string;
   owner_email?: string | null;
 };
@@ -172,34 +170,9 @@ function tripDateLabel(startDate: string, storedDay: number) {
     timeZone: "UTC",
   }).format(new Date(`${value}T00:00:00Z`));
 }
-function moneyFormat(value: string | number) {
-  const raw = String(value).replace(/[^\d.]/g, "");
-  const [integer = "", ...decimals] = raw.split(".");
-  const formatted = integer ? Number(integer).toLocaleString("en-US") : "";
-  return decimals.length
-    ? `${formatted}.${decimals.join("").slice(0, 2)}`
-    : formatted;
-}
-
-function MoneyInput({ defaultValue }: { defaultValue?: string | number }) {
-  const [value, setValue] = useState(() => moneyFormat(defaultValue ?? ""));
-  return (
-    <input
-      name="price"
-      inputMode="decimal"
-      value={value}
-      required
-      onChange={(event) => setValue(moneyFormat(event.target.value))}
-    />
-  );
-}
 function PaymentDateInput({ value }: { value: string }) {
   const [date, setDate] = useState(value);
-  return <label className="native-picker-control">
-    <span className="native-picker-value">{date ? new Date(`${date}T12:00:00`).toLocaleDateString("th-TH", {day:"numeric",month:"short",year:"2-digit"}) : "เลือกวันที่"}</span>
-    <CalendarDays size={18} aria-hidden="true" />
-    <input id="accommodation-payment-date" name="paymentDate" aria-label="วันที่จ่ายเงิน" type="date" lang="th-TH-u-ca-gregory" value={date} onChange={event=>setDate(event.target.value)} required />
-  </label>;
+  return <NativePicker shortYear id="accommodation-payment-date" name="paymentDate" aria-label="วันที่จ่ายเงิน" type="date" value={date} onChange={event=>setDate(event.target.value)} required />;
 }
 
 function NativeTimeInput({
@@ -215,10 +188,7 @@ function NativeTimeInput({
 }) {
   const [time, setTime] = useState(value);
   return (
-    <label className="native-picker-control">
-      <span className="native-picker-value">{time || "เลือกเวลา"}</span>
-      <Clock size={18} aria-hidden="true" />
-      <input
+    <NativePicker
         aria-label={label}
         lang="th-TH-u-ca-gregory"
         name={name}
@@ -230,7 +200,6 @@ function NativeTimeInput({
           onValueChange?.(event.target.value);
         }}
       />
-    </label>
   );
 }
 function LocationSearch({
@@ -340,6 +309,7 @@ function BookingPlatformPicker({
       <label>ช่องทางการจอง</label>
       <button
         type="button"
+        data-empty={!selected || undefined}
         className={`booking-platform-trigger ${open ? "is-open" : ""}`}
         onClick={() => setOpen((current) => !current)}
         aria-haspopup="listbox"
@@ -381,24 +351,6 @@ function BookingPlatformPicker({
     </div>
   );
 }
-function CardLogo({ brand }: { brand?: Card["brand"] }) {
-  const label =
-    brand === "visa"
-      ? "VISA"
-      : brand === "mastercard"
-        ? "Mastercard"
-        : brand === "jcb"
-          ? "JCB"
-          : "Credit card";
-  return (
-    <span
-      className={`card-brand-logo accommodation-card-brand card-brand-${brand || "generic"}`}
-      role="img"
-      aria-label={label}
-    />
-  );
-}
-
 export function TripAccommodations({
   tripId,
   totalDays,
@@ -840,6 +792,14 @@ export function TripAccommodations({
       setRateLoading(false);
     }
   }
+  const draftStayId=editing==="new"?"new":editing?.id;
+  useReopenDraft("stay",draftStayId,id=>{
+    if(loading)return false;
+    const stay=items.find(x=>x.id===id);
+    if(id==="new")openNew();else if(stay)openEdit(stay);else return false;
+    return true;
+  });
+  useEditorDraft("stay",draftStayId,"form.accommodation-sheet",{breakfastDays,sourceAccommodationId,hotelName,hotelLocation,checkInDay,checkOutDay,nightDescriptions,nightBedtimes,currency,exchangeRate,rateDate,bookingPlatform,paymentSource,splitMemberIds,splitGuestIds,payerKey},saved=>{setBreakfastDays(saved.breakfastDays);setSourceAccommodationId(saved.sourceAccommodationId);setHotelName(saved.hotelName);setHotelLocation(saved.hotelLocation);setCheckInDay(saved.checkInDay);setCheckOutDay(saved.checkOutDay);setNightDescriptions(saved.nightDescriptions);setNightBedtimes(saved.nightBedtimes);setCurrency(saved.currency);setExchangeRate(saved.exchangeRate);setRateDate(saved.rateDate);setBookingPlatform(saved.bookingPlatform);setPaymentSource(saved.paymentSource);setSplitMemberIds(saved.splitMemberIds);setSplitGuestIds(saved.splitGuestIds);setPayerKey(saved.payerKey);});
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editing || saving) return;
@@ -993,10 +953,10 @@ export function TripAccommodations({
       className={`accommodation-panel ${overlayOnly ? "accommodation-overlay-only" : ""}`}
     >
       {!overlayOnly && (
-        <TripSectionHeading
+        <TripSectionHeading className="trip-panel-art"
           title="ที่พักในทริปนี้"
           subtitle="จัดการข้อมูลที่พักของคุณได้ที่นี่ ครบ จบ ในที่เดียว"
-          actions={<button className="trip-section-add" type="button" onClick={openNew} aria-label="เพิ่มที่พัก" title="เพิ่มที่พัก"><Plus size={21} /><span>เพิ่มที่พัก</span></button>}
+          actions={<AddButton type="button" onClick={openNew} aria-label="เพิ่มที่พัก" title="เพิ่มที่พัก"><span>เพิ่มที่พัก</span></AddButton>}
         />
       )}
       {error && !editing && <div className="form-error">{error}</div>}
@@ -1022,19 +982,7 @@ export function TripAccommodations({
                   <button type="button" className="accommodation-card-hit" onClick={() => openEdit(item)} aria-label={`แก้ไข ${item.name}`} />
                   <div className="accommodation-card-image">
                     <Image src={item.image_url || "/travel-postcard-fallback.jpg"} alt={`รูป ${item.name}`} fill sizes="(max-width: 380px) 126px, 144px" unoptimized />
-                    <button
-                      type="button"
-                      className={`accommodation-favorite-button${item.is_favorite ? " active" : ""}`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        void toggleFavorite(item);
-                      }}
-                      disabled={favoriteBusyIds.has(item.id)}
-                      aria-pressed={item.is_favorite}
-                      aria-label={`${item.is_favorite ? "นำออกจาก" : "เพิ่มใน"}โรงแรมที่ชื่นชอบ ${item.name}`}
-                    >
-                      <Heart size={16} fill={item.is_favorite ? "currentColor" : "none"} />
-                    </button>
+                    <TripFavoriteButton placement="hotel" favorite={Boolean(item.is_favorite)} onToggle={()=>void toggleFavorite(item)} disabled={favoriteBusyIds.has(item.id)} label={`${item.is_favorite ? "นำออกจาก" : "เพิ่มใน"}โรงแรมที่ชื่นชอบ ${item.name}`} />
                   </div>
                   <div className="accommodation-card-copy">
                     <header><strong>{item.name}</strong></header>
@@ -1050,17 +998,18 @@ export function TripAccommodations({
                     <footer>
                       {(bookingPlatform || item.includes_breakfast || paymentStatus) && (
                         <div className="accommodation-card-icons">
-                          {bookingPlatform && <span className="accommodation-booking-badge"><Image src={bookingPlatform.icon} alt={bookingPlatform.label} width={36} height={36} /></span>}
+                          {bookingPlatform && <span className="accommodation-booking-badge"><Image src={bookingPlatform.icon} alt={bookingPlatform.label} width={28} height={28} /></span>}
                           {item.includes_breakfast && (
                             <span className="accommodation-breakfast-icon" role="img" aria-label="รวมอาหารเช้า" title="รวมอาหารเช้า">
-                              <BreakfastPlateIcon size={23} />
-                              {(item.breakfast_days?.length ?? item.nights) === item.nights ? <CheckCircle2 className="breakfast-all-days" size={16} aria-label="รวมทุกวัน"/> : <small className="breakfast-day-tag">วันที่ {item.breakfast_days?.map(displayDay).join(",")}</small>}
+                              <BreakfastPlateIcon size={17} />
+                              {(item.breakfast_days?.length ?? item.nights) === item.nights ? <CheckCircle2 className="breakfast-all-days" size={16} aria-label="รวมทุกวัน"/> : null}
                             </span>
                           )}
                           {paymentStatus && <span className="accommodation-payment-icon" role="img" aria-label={paymentStatus === "paid" ? "ชำระแล้ว" : "รอชำระเงิน"} title={`${paymentStatus === "paid" ? "ชำระแล้ว" : "รอชำระเงิน"}${item.payment_date ? ` · ${item.payment_date}` : ""}`}>
-                            <CreditCard size={23}/>
+                            <CreditCard size={17}/>
                             {paymentStatus === "paid" ? <CheckCircle2 className="payment-status-badge is-paid" size={16}/> : <Clock className="payment-status-badge is-pending" size={16}/>}
                           </span>}
+                          {item.includes_breakfast && item.breakfast_days && item.breakfast_days.length !== item.nights && <small className="breakfast-day-tag">วันที่ {item.breakfast_days?.map(displayDay).join(",")}</small>}
                         </div>
                       )}
                       <strong className="accommodation-total-price">
@@ -1109,7 +1058,7 @@ export function TripAccommodations({
           deleteLabel="ลบที่พัก"
         >
           <div className="form-grid">
-                {items.some(item=>item.id!==edit?.id) && <div className="field"><label>กลับมาพักที่เดิม</label><select aria-label="เลือกโรงแรมเดิม" value={sourceAccommodationId} onChange={event=>{const source=items.find(item=>item.id===event.target.value);setSourceAccommodationId(event.target.value);if(source){setHotelName(source.name);setHotelLocation(source.location||"");setImagePreview(source.image_url||"");setImageFile(null);setImageRemoved(false);}}}><option value="">เลือกที่พักเดิมเพื่อใช้ข้อมูลและรูป</option>{items.filter(item=>item.id!==edit?.id).filter((item,index,list)=>list.findIndex(other=>(other.hotel_id||other.id)===(item.hotel_id||item.id))===index).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select><small>ใช้โรงแรมและรูปเดิม · วันพัก ราคา และอาหารเช้าแยกตามการจองนี้</small></div>}
+                {items.some(item=>item.id!==edit?.id) && <div className="field"><label>กลับมาพักที่เดิม</label><select aria-label="เลือกโรงแรมเดิม" value={sourceAccommodationId} onChange={event=>{const source=items.find(item=>item.id===event.target.value);setSourceAccommodationId(event.target.value);if(source){setHotelName(source.name);setHotelLocation(source.location||"");setImagePreview(source.image_url||"");setImageFile(null);setImageRemoved(false);}}}><option value="">เลือกที่พักเดิม</option>{items.filter(item=>item.id!==edit?.id).filter((item,index,list)=>list.findIndex(other=>(other.hotel_id||other.id)===(item.hotel_id||item.id))===index).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select><small>ใช้โรงแรมและรูปเดิม · วันพัก ราคา และอาหารเช้าแยกตามการจองนี้</small></div>}
                 <section className="accommodation-image-field">
                   <div><strong>รูปที่พัก</strong><small>ไม่บังคับ · หากไม่เพิ่มจะแสดงรูปเริ่มต้น</small></div>
                   <div className={`cover-picker square-picker accommodation-cover-picker ${imagePreview ? "has-image" : ""}`}>
@@ -1133,7 +1082,7 @@ export function TripAccommodations({
                       </button>
                       <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => selectAccommodationImage(event.target.files?.[0] || null)} />
                     </div>
-                    {imagePreview && <button type="button" className="cover-picker-remove" onClick={() => setImageRemovalPending(true)} aria-label="ลบรูปที่พัก" title="ลบรูปที่พัก"><Trash2 size={16} /></button>}
+                    {imagePreview && <CompactDeleteButton type="button" className="cover-picker-remove" onClick={() => setImageRemovalPending(true)} aria-label="ลบรูปที่พัก" title="ลบรูปที่พัก" />}
                   </div>
                 </section>
                 <div className="field">
@@ -1226,7 +1175,7 @@ export function TripAccommodations({
                       <label htmlFor={`breakfast-${day}`}>รวมอาหารเช้า Day {displayDay(day+1)}</label>
                       <label className="trip-flight-checkbox accommodation-breakfast-toggle">
                         <input id={`breakfast-${day}`} type="checkbox" checked={breakfastDays.includes(day+1)} onChange={event=>setBreakfastDays(current=>event.target.checked?[...new Set([...current,day+1])]:current.filter(value=>value!==day+1))}/>
-                        <span className="split-checkmark" aria-hidden="true"/><span className="accommodation-breakfast-icon"><BreakfastPlateIcon size={23}/></span>
+                        <span className="split-checkmark" aria-hidden="true"/><span className="accommodation-breakfast-icon"><BreakfastPlateIcon size={17}/></span>
                         <span><strong>{breakfastDays.includes(day+1) ? "รวมอาหารเช้า" : "ไม่รวมอาหารเช้า"}</strong></span>
                       </label>
                       </div>
@@ -1294,7 +1243,7 @@ export function TripAccommodations({
                   <div className="form-row money-currency-row">
                     <div className="field">
                       <label>ยอดเงิน</label>
-                      <MoneyInput
+                      <MoneyInput name="price" required
                         key={`money-${edit?.id || "new"}`}
                         defaultValue={edit?.foreign_amount || ""}
                       />
@@ -1344,13 +1293,7 @@ export function TripAccommodations({
                           setPaymentSource(event.target.value)
                         }
                       />
-                      <span className="expense-payment-option">
-                        <span className="cash-payment-icon payment-cash-icon" />
-                        <span>
-                          <b>เงินสด</b>
-                          <small>ใช้ร่วมกันในทริป</small>
-                        </span>
-                      </span>
+                      <CashOption />
                     </label>
                     {cards.map((card) => (
                       <label key={card.id}>
@@ -1363,16 +1306,7 @@ export function TripAccommodations({
                             setPaymentSource(event.target.value)
                           }
                         />
-                        <span className="expense-payment-option">
-                          <CardLogo brand={card.brand} />
-                          <span>
-                            <b>{card.nickname}</b>
-                            <small>
-                              {card.owner_name || card.owner_email} · x-
-                              {card.last_four}
-                            </small>
-                          </span>
-                        </span>
+                        <PaymentOption card={card} />
                       </label>
                     ))}
                   </fieldset>
@@ -1383,50 +1317,27 @@ export function TripAccommodations({
       {editing && error && <FormErrorDialog title="บันทึกที่พักไม่สำเร็จ" description={error} onClose={() => setError("")} />}
       {guestRemoval.dialog}
       {deleteTarget && (
-        <div
-          className="confirm-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !saving)
-              setDeleteTarget(null);
-          }}
-        >
-          <div className="confirm-dialog" role="alertdialog" aria-modal="true">
-            <span className="confirm-icon">
-              <Trash2 size={21} />
-            </span>
-            <h2>ลบ “{deleteTarget.name}”?</h2>
-            <p>
-              ที่พักทุกคืนใน Timeline และค่าใช้จ่ายที่เชื่อมไว้จะถูกลบพร้อมกัน
-            </p>
-            <div className="confirm-actions">
-              <button
-                type="button"
-                className="confirm-cancel"
-                onClick={() => setDeleteTarget(null)}
-              >
-                ยกเลิก
-              </button>
-              <button
-                type="button"
-                className="confirm-delete"
-                onClick={() => void remove()}
-                disabled={saving}
-              >
-                {saving ? "กำลังลบ…" : "ลบที่พัก"}
-              </button>
-            </div>
-          </div>
-        </div>
+        <DecisionDialog
+          heading={<>ลบ “{deleteTarget.name}”?</>}
+          description="ที่พักทุกคืนใน Timeline และค่าใช้จ่ายที่เชื่อมไว้จะถูกลบพร้อมกัน"
+          icon={<Trash2 size={21} />}
+          cancelLabel="ยกเลิก"
+          onCancel={() => setDeleteTarget(null)}
+          confirmLabel={saving ? "กำลังลบ…" : "ลบที่พัก"}
+          onConfirm={() => void remove()}
+          disabled={saving}
+        />
       )}
       {imageRemovalPending && (
-        <div className="confirm-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setImageRemovalPending(false)}>
-          <div className="confirm-dialog" role="alertdialog" aria-modal="true">
-            <span className="confirm-icon"><ImagePlus size={21} /></span>
-            <h2>ลบรูปที่พัก?</h2>
-            <p>รูปจะถูกนำออกเมื่อกดบันทึก โดยการ์ดจะแสดงรูปเริ่มต้นแทน</p>
-            <div className="confirm-actions"><button type="button" className="confirm-cancel" onClick={() => setImageRemovalPending(false)}>ยกเลิก</button><button type="button" className="confirm-delete" onClick={removeAccommodationImage}>ลบรูป</button></div>
-          </div>
-        </div>
+        <DecisionDialog
+          heading="ลบรูปที่พัก?"
+          description="รูปจะถูกนำออกเมื่อกดบันทึก โดยการ์ดจะแสดงรูปเริ่มต้นแทน"
+          icon={<ImagePlus size={21} />}
+          cancelLabel="ยกเลิก"
+          onCancel={() => setImageRemovalPending(false)}
+          confirmLabel="ลบรูป"
+          onConfirm={removeAccommodationImage}
+        />
       )}
       {imagePreviewOpen && imagePreview && (
         <AttachmentPreviewOverlay

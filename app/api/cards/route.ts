@@ -1,3 +1,4 @@
+import {syncCreateId} from "@/src/lib/db";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/src/lib/auth";
@@ -25,7 +26,7 @@ export async function POST(request:Request){
   if(session.isDemo)return NextResponse.json({error:"Demo mode is read-only",loginRequired:true},{status:403});
   try{
     const input=cardSchema.parse(await request.json());
-    const result=await query("INSERT INTO credit_cards (user_id,nickname,brand,last_four,sort_order) VALUES ($1,$2,$3,$4,COALESCE((SELECT min(sort_order)-1 FROM credit_cards WHERE user_id=$1),0)) RETURNING id,nickname,brand,last_four,is_active,sort_order",[session.userId,input.nickname,input.brand,input.lastFour]);
+    const result=await query("INSERT INTO credit_cards (id,user_id,nickname,brand,last_four,sort_order) VALUES (COALESCE($5::uuid,gen_random_uuid()),$1,$2,$3,$4,COALESCE((SELECT min(sort_order)-1 FROM credit_cards WHERE user_id=$1),0)) RETURNING id,nickname,brand,last_four,is_active,sort_order",[session.userId,input.nickname,input.brand,input.lastFour,syncCreateId()]);
     return NextResponse.json(result.rows[0],{status:201});
   }catch{
     return NextResponse.json({error:"ข้อมูลบัตรไม่ถูกต้อง"},{status:400});

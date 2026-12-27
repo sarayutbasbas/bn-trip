@@ -1,21 +1,30 @@
 "use client";
-import { tripAvatarOrder } from "@/src/lib/trip-avatar-order";
+import { PlaceFilter } from "./place-filter";
+import { matchesPlace } from "../lib/place-filter";
+import { AnimalAvatar } from "./ui/animal-avatar";
+import { TripGrouping, type GroupMode } from "./trip-grouping";
+import "./trip-ideas-page.css";
+import { Brand, RefreshButton } from "./app-header";
+import { TripDirectoryControls, TripTypeFilter } from "./trip-directory-controls";
+import { Toast } from "./ui/toast";
+import { AppButton, DeleteButton } from "@/src/components/ui/buttons";
+import { useOfflineFilterReset, useOnline, OnlineButton } from "@/src/components/online-controls";
+import {useEditorDraft,useReopenDraft} from "./editor-draft";
+import { MemberAvatars } from "./ui/member-avatars";
 import { ParticipantMode, TripCompanions, type ParticipantModeValue } from "./trip-companions";
 import { ParticipantAccess, ParticipantInviteActions } from "./participant-access";
 import { isValidInvitationEmail } from "@/src/lib/invitation-email";
-import { UserRound } from "lucide-react";
-import { TripNameInput } from "@/src/components/trip-name-input";
-import Image from "next/image";
+
+import { TripNameInput, singleLineName } from "@/src/components/trip-name-input";
+
 import { tripCovers, uploadTripCovers, type CoverDraft } from "@/src/lib/trip-covers";
 import { TripCoverArt } from "./trip-cover-gallery";
 import { FetchSkeleton } from "@/src/components/fetch-skeleton";
 import { CollaboratorsSkeleton } from "@/src/components/collaborators-skeleton";
 
 import { useEffect,useMemo,useState,type FormEvent,type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays,CalendarRange,CheckCircle2,Compass,Globe2,Heart,LogOut,Luggage,MapPin,PlaneTakeoff,Plus,RefreshCw,RotateCcw,Search,Settings2,Trash2,UserPlus,X } from "lucide-react";
+import { CalendarDays, CalendarRange, Compass, Globe2, Heart, LogOut, Luggage, MapPin, PlaneTakeoff, RotateCcw, Search, UserPlus } from "lucide-react";
 import type { TripIdea,TripIdeaKind,TripIdeaMember } from "@/src/lib/trip-ideas";
 import { countryByCode,isDomesticTrip,TRIP_COUNTRIES } from "@/src/lib/countries";
 import { TRIP_DESTINATION_OPTIONS,type TripDestinationOption } from "@/src/lib/travel-badges";
@@ -31,8 +40,6 @@ import { TripSegmentedFilter, type TripFilterOption } from "@/src/components/tri
 import { TripCountdownBadge } from "@/src/components/trip-countdown-badge";
 import { TripFavoriteButton } from "@/src/components/trip-favorite-button";
 import { tripMatchesSearch } from "@/src/lib/destination-search";
-import { TripMemberFilter } from "@/src/components/trip-member-filter";
-import { collectFilterMembers, matchesMemberFilter } from "@/src/lib/trip-member-filter";
 
 type IdeaDraft={name:string;countryCode:string;countryCodes:string[];locationIds:string[];kind:TripIdeaKind;targetMonth:number|null;targetYear:number|null;note:string;coverImageUrl:string;coverImageUrls:string[]};
 type IdeaEditor={idea:TripIdea|null;promote:boolean};
@@ -46,29 +53,28 @@ async function readResponse(response:Response){const data=await response.json().
 function stop(event:{stopPropagation:()=>void}){event.stopPropagation()}
 function IdeaAvatars({members:accounts,companions=[],open}:{members:TripIdeaMember[];companions?:{id:string;name:string}[];open:()=>void}){
   const members:TripIdeaMember[]=[...accounts,...companions.map(person=>({id:`guest:${person.id}`,display_name:person.name,email:"",avatar_url:null,role:"collaborator" as const}))];
-  const {visible,hidden}=tripAvatarOrder(members);
-  return <button type="button" className="trip-idea-avatars" onClick={event=>{stop(event);open()}} aria-label={`ผู้ร่วมวางแผน ${members.length} คน`} title="ผู้ร่วมวางแผน">
-    {hidden>0?<span className="is-more">+{hidden}</span>:null}
-    {visible.map(member=><span key={member.id} data-person-kind={member.role==="owner"?"owner":member.id.startsWith("guest:")?"guest":"email"} className={member.role==="owner"?"is-owner":""} style={member.avatar_url?{backgroundImage:`url("${member.avatar_url}")`}:undefined} title={member.display_name||member.email}>{!member.avatar_url&&(member.id.startsWith("guest:")?<UserRound size={18}/>:(member.display_name||member.email||"?").charAt(0).toUpperCase())}</span>)}
-  </button>;
+
+  return <OnlineButton type="button" className="trip-idea-avatars" onClick={event=>{stop(event);open()}} aria-label={`ผู้ร่วมวางแผน ${members.length} คน`} title="ผู้ร่วมวางแผน">
+    <MemberAvatars members={members}/>
+  </OnlineButton>;
 }
 
 function IdeaCard({idea,edit,convert,share,toggleFavorite,favoriteBusy}:{idea:TripIdea;edit:()=>void;convert?:()=>void;share:()=>void;toggleFavorite:()=>void;favoriteBusy:boolean}){
   const detail=(idea.note||"").trim();
   const countdown=ideaCountdown(idea);
   const targetDate=ideaTargetDate(idea);
-  const activate=(event:KeyboardEvent<HTMLElement>)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();edit()}};
+  const activate=(event:KeyboardEvent<HTMLElement>)=>{if(event.target===event.currentTarget&&(event.key==="Enter"||event.key===" ")){event.preventDefault();edit()}};
   return <article className={`compact-trip-card trip-idea-card is-${idea.kind} ${idea.members?.length>1?"has-shared-members":""}`} role="button" tabIndex={0} onClick={edit} onKeyDown={activate} aria-label={`แก้ไข ${idea.name}`}>
     <div className="compact-trip-cover"><TripCoverArt record={idea} sizes="(max-width: 639px) 42vw, 260px"/>{countdown?<TripCountdownBadge label={countdown}/>:null}<TripFavoriteButton favorite={Boolean(idea.is_favorite)} onToggle={toggleFavorite} disabled={favoriteBusy}/></div>
-    <div className="compact-trip-body trip-idea-copy"><h3>{idea.name}</h3>
+    <div className="compact-trip-body trip-idea-copy"><h3>{singleLineName(idea.name)}</h3>
       <p><TripDestinationLines trip={idea}/></p>
       {targetDate?<small className="trip-idea-target-date"><CalendarDays size={11}/><span>{targetDate}</span></small>:null}
       {detail?<small className="trip-idea-note">{detail}</small>:null}
       <div className="trip-idea-card-footer">
         <IdeaAvatars members={idea.members||[]} companions={idea.companions} open={share}/>
         <div className="trip-idea-footer-actions">
-          {idea.kind==="planned"&&convert&&idea.access_level!=="view"?<button className="trip-idea-convert" type="button" aria-label="สร้างทริป" title="สร้างทริป" onClick={event=>{stop(event);convert()}}><PlaneTakeoff size={16} aria-hidden="true"/></button>:null}
-          {(idea.access_role === "owner"||idea.access_level === "admin") && <button className="trip-idea-invite" type="button" onClick={event=>{stop(event);share()}} aria-label="เชิญเพื่อนร่วมวางแผน" title="เชิญเพื่อนร่วมวางแผน"><UserPlus size={16}/></button>}
+          {idea.kind==="planned"&&convert&&idea.access_level!=="view"?<AppButton variant="compact" className="trip-idea-convert" type="button" aria-label="สร้างทริป" title="สร้างทริป" onClick={event=>{stop(event);convert()}}><PlaneTakeoff size={16} aria-hidden="true"/></AppButton>:null}
+          {(idea.access_role === "owner"||idea.access_level === "admin") && <AppButton variant="compact" onlineOnly className="trip-idea-invite" type="button" onClick={event=>{stop(event);share()}} aria-label="เชิญเพื่อนร่วมวางแผน" title="เชิญเพื่อนร่วมวางแผน"><UserPlus size={16}/></AppButton>}
         </div>
       </div>
     </div>
@@ -76,13 +82,14 @@ function IdeaCard({idea,edit,convert,share,toggleFavorite,favoriteBusy}:{idea:Tr
 }
 
 function IdeaForm({editor,close,save,requestDelete,busy}:{editor:IdeaEditor;close:()=>void;save:(draft:IdeaDraft)=>Promise<void>;requestDelete:()=>void;busy:boolean}){
+  const online=useOnline();
   const current=editor.idea;const promote=editor.promote;
   const currentYear=new Date().getFullYear();
   const yearOptions=Array.from({length:21},(_,index)=>currentYear+index);
   const savedYear=current?.target_year;
   const defaultYear=savedYear&&savedYear>=currentYear&&savedYear<=currentYear+20?savedYear:currentYear+1;
   const initialCountry=countryByCode(current?.country_code)||TRIP_COUNTRIES[0];
-  const [name,setName]=useState(current?.name||"");
+  const [name,setName]=useState(singleLineName(current?.name||""));
   const [countryCodes,setCountryCodes]=useState(()=>[...new Set([initialCountry.code,...(current?.trip_destinations||[]).map(item=>item.countryCode)])]);const countryCode=countryCodes[0];
   const [locations,setLocations]=useState<TripDestinationOption[]>(()=>current?.trip_destinations?.map(saved=>{
     const option=TRIP_DESTINATION_OPTIONS.find(candidate=>candidate.id===saved.id);
@@ -92,12 +99,13 @@ function IdeaForm({editor,close,save,requestDelete,busy}:{editor:IdeaEditor;clos
   const [targetMonth,setTargetMonth]=useState<number|null>(current?current.target_month:promote?null:new Date().getMonth()+1);
   const [targetYear,setTargetYear]=useState<number|null>(current?current.target_year:promote?null:defaultYear);
   const [note,setNote]=useState(current?.note||"");const [covers,setCovers]=useState<CoverDraft[]>(()=>current?tripCovers(current).filter(url=>url!=="/travel-postcard-fallback.jpg"):[]);const [coversChanged,setCoversChanged]=useState(false);const [error,setError]=useState("");
+  useEditorDraft("idea",current?.id||"new","form.idea-draft-sheet",{name,countryCodes,locations,kind,targetMonth,targetYear,note},saved=>{setName(saved.name);setCountryCodes(saved.countryCodes);setLocations(saved.locations);setKind(saved.kind);setTargetMonth(saved.targetMonth);setTargetYear(saved.targetYear);setNote(saved.note);});
   const validationIncomplete=!name.trim()||!locations.length||(kind==="planned"&&(!targetMonth||!targetYear));
   const locationIds=locations.map(location=>location.id).sort();
   const originalLocationIds=(current?.trip_destinations||[]).map(location=>location.id).sort();
   const unchanged=Boolean(current)&&!coversChanged&&name.trim()===(current?.name||"").trim()&&countryCode===(current?.country_code||initialCountry.code)&&locationIds.join("|")===originalLocationIds.join("|")&&kind===current?.kind&&targetMonth===(current?.target_month||null)&&targetYear===(current?.target_year||null)&&note.trim()===(current?.note||"").trim();
   async function submit(event:FormEvent){event.preventDefault();setError("");try{if(!locations.length)throw new Error("กรุณาเลือกเมืองหรือจังหวัดอย่างน้อย 1 แห่ง");const missing=countryCodes.find(code=>!locations.some(place=>place.countryCode===code));if(missing)throw new Error(`กรุณาเลือกเมืองใน${countryByCode(missing)?.nameTh}อย่างน้อย 1 แห่ง หรือเอาประเทศนี้ออก`);const coverImageUrls=await uploadTripCovers(covers);const coverImageUrl=coverImageUrls[0];await save({name,countryCode,countryCodes,locationIds:locations.map(location=>location.id),kind,targetMonth,targetYear,note,coverImageUrl,coverImageUrls})}catch(caught){setError((caught as Error).message)}}
-  return <><BottomSheet
+  return <><BottomSheet className="idea-draft-sheet"
     title={promote?"กำหนดช่วงเวลาที่อยากไป":current?"แก้ไขรายการ":"เพิ่มสถานที่ที่อยากไป"}
     subtitle={promote?"เลือกเดือนและปีเพื่อย้ายมาเป็นทริปที่เล็งไว้":current?"แก้ไขข้อมูลของทริปที่เล็งไว้หรือลิสต์สักวันหนึ่ง":"บันทึกสถานที่ที่อยากเดินทางไปในอนาคต"}
     onClose={close}
@@ -106,7 +114,7 @@ function IdeaForm({editor,close,save,requestDelete,busy}:{editor:IdeaEditor;clos
     submitLabel={busy?"กำลังบันทึก…":promote?"เลื่อนขึ้นและบันทึกช่วงเวลา":"บันทึก"}
     submitDisabled={busy||(!validationIncomplete&&unchanged)}
     onDelete={current?requestDelete:undefined}
-    deleteDisabled={busy}
+    deleteDisabled={busy||(!online&&current?.access_role==="collaborator")}
     deleteLabel={current?.access_role==="owner"?"ลบรายการ":"ออกจากทริปที่เล็งไว้"}
     deleteIcon={current?.access_role==="collaborator"?<LogOut size={18}/>:undefined}
   >
@@ -126,41 +134,152 @@ function IdeaCollaboratorsSheet({idea,close,onChanged,confirm,notify}:{idea:Trip
   const [participantMode,setParticipantMode]=useState<ParticipantModeValue>("email");
   const [inviteAccess,setInviteAccess]=useState<"view"|"admin">(idea.access_role==="owner"?"admin":"view");
   const canInvite=idea.access_role==="owner"||idea.access_level==="admin";
-  const canManage=idea.access_role==="owner";const [items,setItems]=useState<IdeaCollaborator[]>([]);const [recent,setRecent]=useState<string[]>([]);const [email,setEmail]=useState("");const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [error,setError]=useState("");
-  useEffect(()=>{Promise.all([fetch(`/api/trip-ideas/${idea.id}/collaborators`),fetch("/api/collaborators/recent")]).then(async([membersResponse,recentResponse])=>{const members=await readResponse(membersResponse);const contacts=await recentResponse.json();setItems(members);setRecent(Array.isArray(contacts)?contacts.map(contact=>contact.email):[])}).catch(reason=>setError(reason instanceof Error?reason.message:"โหลดผู้ร่วมวางแผนไม่สำเร็จ")).finally(()=>setLoading(false))},[idea.id]);
-  async function add(event:FormEvent){event.preventDefault();if(saving||!isValidInvitationEmail(email))return;setSaving(true);setError("");try{const added=await readResponse(await fetch(`/api/trip-ideas/${idea.id}/collaborators`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,accessLevel:inviteAccess})}));setItems(old=>[...old.filter(item=>item.id!==added.id),added]);setRecent(old=>[added.email,...old.filter(value=>value!==added.email)]);setEmail("");onChanged();notify("ส่งคำเชิญแล้ว")}catch(reason){setError((reason as Error).message)}finally{setSaving(false)}}
+  const canManage=idea.access_role==="owner";const [items,setItems]=useState<IdeaCollaborator[]>([]);const [email,setEmail]=useState("");const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [error,setError]=useState("");
+  useEffect(() => {
+    fetch(`/api/trip-ideas/${idea.id}/collaborators`).then(readResponse).then(setItems)
+      .catch(reason=>setError(reason instanceof Error?reason.message:"โหลดผู้ร่วมวางแผนไม่สำเร็จ"))
+      .finally(()=>setLoading(false));
+  }, [idea.id]);
+  async function add(event:FormEvent){event.preventDefault();if(saving||!isValidInvitationEmail(email))return;setSaving(true);setError("");try{const added=await readResponse(await fetch(`/api/trip-ideas/${idea.id}/collaborators`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,accessLevel:inviteAccess})}));setItems(old=>[...old.filter(item=>item.id!==added.id),added]);setEmail("");onChanged();notify("ส่งคำเชิญแล้ว")}catch(reason){setError((reason as Error).message)}finally{setSaving(false)}}
   async function updateAccess(item:IdeaCollaborator,accessLevel:"view"|"admin"){
     setSaving(true);setError("");try{await readResponse(await fetch(`/api/trip-ideas/${idea.id}/collaborators/${item.id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessLevel})}));setItems(current=>current.map(person=>person.id===item.id?{...person,access_level:accessLevel}:person));onChanged();notify("อัปเดตสิทธิ์แล้ว")}catch(reason){setError((reason as Error).message)}finally{setSaving(false)}
   }
   async function remove(item:IdeaCollaborator){await readResponse(await fetch(`/api/trip-ideas/${idea.id}/collaborators/${item.id}`,{method:"DELETE"}));setItems(old=>old.filter(row=>row.id!==item.id));onChanged();notify("ลบผู้ร่วมวางแผนแล้ว")}
-  const suggestions=recent.filter(value=>!items.some(item=>item.email===value));
-  return <div className="modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)close()}}><section className="modal collaborators-sheet"><div className="modal-head"><div><h2>ผู้ร่วมวางแผน</h2><p>{canManage?"แชร์รายการนี้ให้เพื่อนช่วยดูและแก้ไขข้อมูลร่วมกัน":"รายชื่อผู้ที่วางแผนรายการนี้ร่วมกัน"}</p></div><button type="button" className="icon-btn" onClick={close} aria-label="ปิด"><X size={18}/></button></div>
-    {canInvite&&<ParticipantMode value={participantMode} onChange={setParticipantMode}/>}
-    <TripCompanions id={idea.id} idea editable={canInvite} mode={participantMode==="email"?null:participantMode} onChanged={onChanged}/>
-    {canInvite&&participantMode==="email"?<form className="collaborator-form" onSubmit={add}><div className="field"><label>อีเมลผู้ร่วมวางแผน</label><input type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" placeholder="friend@gmail.com" value={email} onChange={event=>setEmail(event.target.value)} required/></div><ParticipantInviteActions value={inviteAccess} onChange={setInviteAccess} allowAdmin={canManage} busy={saving} disabled={!isValidInvitationEmail(email)}/>{suggestions.length?<div className="recent-collaborators"><small>เลือกจากคนที่เพิ่มล่าสุด</small><div>{suggestions.map(value=><button type="button" key={value} onClick={()=>setEmail(value)}>{value}</button>)}</div></div>:null}</form>:null}
-    {error?<p className="login-error">{error}</p>:null}<div className="collaborator-list">{loading?<CollaboratorsSkeleton count={idea.collaborator_count ?? idea.members.filter(member=>member.role!=="owner").length} label="กำลังโหลดผู้ร่วมวางแผน" />:items.length?items.map(item=><div className={`collaborator-row idea-collaborator-row ${canManage?"":"is-readonly"}`} key={item.id}><span className="collaborator-avatar" style={item.avatar_url?{backgroundImage:`url("${item.avatar_url}")`}:undefined}>{!item.avatar_url&&(item.display_name||item.email).charAt(0).toUpperCase()}</span><div className="collaborator-copy"><strong>{item.display_name||item.email}</strong><small>{item.display_name?item.email:item.joined?"เข้าร่วมแล้ว":"แชร์ด้วยอีเมลแล้ว"}</small></div>{canManage&&<ParticipantAccess label={`สิทธิ์ ${item.email}`} disabled={saving} value={item.access_level} onChange={access=>void updateAccess(item,access)}/>}{canManage?<button type="button" className="delete-record-btn" onClick={()=>confirm({title:`ลบผู้ร่วมวางแผน “${item.email}”?`,description:"บุคคลนี้จะไม่สามารถเปิดหรือแก้ไขรายการนี้ได้อีก",confirmLabel:"ลบผู้ร่วมวางแผน",onConfirm:()=>remove(item)})} aria-label="ลบผู้ร่วมวางแผน"><Trash2 size={17}/></button>:<span className="collaborator-access-badge is-view">{item.access_level==="admin"?"Admin":"View"}</span>}</div>):<p className="collaborator-empty">ยังไม่ได้เชิญผู้ร่วมทริปด้วยอีเมล</p>}</div>
-  </section></div>;
+  return <BottomSheet
+           className="collaborators-sheet"
+           title="ผู้ร่วมวางแผน"
+           subtitle={canManage ? "แชร์รายการนี้ให้เพื่อนช่วยดูและแก้ไขข้อมูลร่วมกัน" : "รายชื่อผู้ที่วางแผนรายการนี้ร่วมกัน"}
+           onClose={close}
+           closeLabel="ปิด"
+         >
+           {canInvite && <ParticipantMode value={participantMode} onChange={setParticipantMode} />}
+           <TripCompanions
+             id={idea.id}
+             idea
+             editable={canInvite}
+             mode={participantMode === "email" ? null : participantMode}
+             onChanged={onChanged}
+           />
+           {canInvite && participantMode === "email" ? (
+             <form className="collaborator-form" onSubmit={add}>
+               <div className="field">
+                 <label>อีเมลผู้ร่วมวางแผน</label>
+                 <input
+                   type="email"
+                   inputMode="email"
+                   autoCapitalize="none"
+                   autoCorrect="off"
+                   placeholder="friend@gmail.com"
+                   value={email}
+                   onChange={(event) => setEmail(event.target.value)}
+                   required
+                 />
+               </div>
+               <ParticipantInviteActions
+                 value={inviteAccess}
+                 onChange={setInviteAccess}
+                 allowAdmin={canManage}
+                 busy={saving}
+                 disabled={!isValidInvitationEmail(email)}
+               />
+             </form>
+           ) : null}
+           {error ? <p className="login-error">{error}</p> : null}
+           <div className="collaborator-list">
+             {loading ? (
+               <CollaboratorsSkeleton
+                 count={
+                   idea.collaborator_count ??
+                   idea.members.filter((member) => member.role !== "owner").length
+                 }
+                 label="กำลังโหลดผู้ร่วมวางแผน"
+               />
+             ) : items.length ? (
+               items.map((item) => (
+                 <div
+                   className={`collaborator-row idea-collaborator-row ${canManage ? "" : "is-readonly"}`}
+                   key={item.id}
+                 >
+                   <span
+                     className="collaborator-avatar"
+                     style={
+                       item.avatar_url ? { backgroundImage: `url("${item.avatar_url}")` } : undefined
+                     }
+                   >
+                     {!item.avatar_url && <AnimalAvatar id={item.user_id || item.id} />}
+                   </span>
+                   <div className="collaborator-copy">
+                     <strong>{item.display_name || item.email}</strong>
+                     <small>
+                       {item.display_name ? item.email : item.joined ? "เข้าร่วมแล้ว" : "แชร์ด้วยอีเมลแล้ว"}
+                     </small>
+                   </div>
+                   {canManage && (
+                     <ParticipantAccess
+                       label={`สิทธิ์ ${item.email}`}
+                       disabled={saving}
+                       value={item.access_level}
+                       onChange={(access) => void updateAccess(item, access)}
+                     />
+                   )}
+                   {canManage ? (
+                     <DeleteButton
+                       onlineOnly
+                       type="button"
+                       onClick={() =>
+                         confirm({
+                           title: `ลบผู้ร่วมวางแผน “${item.email}”?`,
+                           description: "บุคคลนี้จะไม่สามารถเปิดหรือแก้ไขรายการนี้ได้อีก",
+                           confirmLabel: "ลบผู้ร่วมวางแผน",
+                           onConfirm: () => remove(item),
+                         })
+                       }
+                       aria-label="ลบผู้ร่วมวางแผน"
+                     />
+                   ) : (
+                     <span className="collaborator-access-badge is-view">
+                       {item.access_level === "admin" ? "Admin" : "View"}
+                     </span>
+                   )}
+                 </div>
+               ))
+             ) : (
+               <p className="collaborator-empty">ยังไม่ได้เชิญผู้ร่วมทริปด้วยอีเมล</p>
+             )}
+           </div>
+         </BottomSheet>;
 }
 
 export function TripIdeasPage({initialIdeas,initialEditId,demo,currentUserId}:{initialIdeas:TripIdea[];initialEditId?:string;demo:boolean;currentUserId:string}){
-  const [selectedMembers,setSelectedMembers]=useState<string[]>([]);
-  const [draftMembers,setDraftMembers]=useState<string[]>([]);
+  const [selectedPlace,setSelectedPlace]=useState("");
+  const [draftPlace,setDraftPlace]=useState("");
   const [favoriteBusyId,setFavoriteBusyId]=useState<string|null>(null);
   const router=useRouter();const [ideas,setIdeas]=useState(()=>sortIdeas(initialIdeas));const [editing,setEditing]=useState<IdeaEditor|undefined>(()=>{const idea=initialIdeas.find(item=>item.id===initialEditId);return idea?{idea,promote:false}:undefined});const [sharing,setSharing]=useState<TripIdea|null>(null);const [confirmation,setConfirmation]=useState<Confirmation|null>(null);const [busy,setBusy]=useState(false);const [toast,setToast]=useState("");const [query,setQuery]=useState("");const [kindFilter,setKindFilter]=useState<"all"|TripIdeaKind|"favorite">("all");const [tripType,setTripType]=useState<IdeaTripType>("all");const [selectedYears,setSelectedYears]=useState<string[]>([]);const [filtersOpen,setFiltersOpen]=useState(false);const [draftTripType,setDraftTripType]=useState<IdeaTripType>("all");const [draftYears,setDraftYears]=useState<string[]>([]);const [refreshing,setRefreshing]=useState(false);
+  const [groupBy,setGroupBy]=useState<GroupMode>("kind");
+  useOfflineFilterReset(() => {
+    setFiltersOpen(false); setSelectedYears([]); setSelectedPlace("");
+    setGroupBy("kind"); setQuery(""); setKindFilter("all"); setTripType("all");
+  });
   const availableYears=useMemo(()=>[...new Set(ideas.filter(idea=>idea.kind==="planned").map(idea=>idea.target_year).filter((year):year is number=>typeof year==="number"))].sort((a,b)=>b-a),[ideas]);
   const hasDomestic=ideas.some(idea=>isDomesticTrip(idea));
   const hasInternational=ideas.some(idea=>!isDomesticTrip(idea));
-  const filterMembers=useMemo(()=>collectFilterMembers(ideas,currentUserId),[ideas,currentUserId]);
-  const hasActiveTripFilters=tripType!=="all"||selectedYears.length>0||selectedMembers.length>0;
+  const hasActiveTripFilters=tripType!=="all"||selectedYears.length>0||selectedPlace.length>0;
   const tripTypes=[
     {value:"all" as const,label:"ทั้งหมด",Icon:Luggage},
     ...(hasDomestic?[{value:"domestic" as const,label:"ในประเทศ",Icon:MapPin}]:[]),
     ...(hasInternational?[{value:"international" as const,label:"ต่างประเทศ",Icon:Globe2}]:[]),
   ];
-  const searchedIdeas=useMemo(()=>ideas.filter(idea=>matchesMemberFilter(idea.members,selectedMembers)&&tripMatchesSearch(idea,query)&&(tripType==="all"||(tripType==="domestic")===(isDomesticTrip(idea)))&&(!selectedYears.length||(idea.kind==="planned"&&idea.target_year!==null&&selectedYears.includes(String(idea.target_year))))),[ideas,query,tripType,selectedYears,selectedMembers]);
+  const searchedIdeas=useMemo(()=>ideas.filter(idea=>matchesPlace(idea,tripType,selectedPlace)&&(tripMatchesSearch(idea,query)||[idea.country_code,countryByCode(idea.country_code)?.nameTh,countryByCode(idea.country_code)?.nameEn,idea.target_year,idea.target_year?idea.target_year+543:""].join(" ").toLowerCase().includes(query.trim().toLowerCase()))&&(tripType==="all"||(tripType==="domestic")===(isDomesticTrip(idea)))&&(!selectedYears.length||(idea.kind==="planned"&&idea.target_year!==null&&selectedYears.includes(String(idea.target_year))))),[ideas,query,tripType,selectedYears,selectedPlace]);
   const filteredIdeas=kindFilter==="all"?searchedIdeas:searchedIdeas.filter(idea=>kindFilter==="favorite"?idea.is_favorite:idea.kind===kindFilter);
-  const plannedIdeas=filteredIdeas.filter(idea=>idea.kind==="planned");
-  const somedayIdeas=filteredIdeas.filter(idea=>idea.kind==="someday");
+  const groups=new Map<string,TripIdea[]>();
+  for(const idea of filteredIdeas){
+    const key=groupBy==="country"?countryByCode(idea.country_code)?.nameTh||idea.country_code||"ยังไม่ระบุประเทศ":
+      groupBy==="time"?idea.target_year?String(idea.target_year+543)+" / "+(idea.target_month?String(idea.target_month).padStart(2,"0"):"ทั้งปี"):"ยังไม่กำหนดเวลา":
+      idea.kind==="planned"?"ทริปที่เล็งไว้":"ลิสต์สักวันหนึ่ง";
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key)!.push(idea);
+  }
+  const sections=[...groups].sort(([a],[b])=>groupBy==="kind"?0:a.localeCompare(b,"th"));
   const kindFilters:TripFilterOption<"all"|TripIdeaKind|"favorite">[]=[
     {value:"all",label:"ทั้งหมด",Icon:Luggage,count:searchedIdeas.length,tone:"all"},
     {value:"planned",label:"เล็งไว้",Icon:CalendarRange,count:searchedIdeas.filter(idea=>idea.kind==="planned").length,tone:"upcoming"},
@@ -185,9 +304,14 @@ export function TripIdeasPage({initialIdeas,initialEditId,demo,currentUserId}:{i
     })().catch(()=>{});
     return()=>controller.abort();
   },[]);
-  useEffect(()=>{const root=document.documentElement;const sheetOpen=Boolean(editing||sharing);root.classList.toggle("sheet-open",sheetOpen);root.classList.toggle("confirm-open",Boolean(confirmation));return()=>root.classList.remove("sheet-open","confirm-open")},[editing,sharing,confirmation]);
   function notify(message:string){setToast(message);window.setTimeout(()=>setToast(""),2400)}
-  function openFilters(){setDraftTripType(tripType);setDraftYears([...selectedYears]);setDraftMembers([...selectedMembers]);setFiltersOpen(true)}
+  useReopenDraft("idea",editing?editing.idea?.id||"new":undefined,id=>{
+    if(demo)return false;
+    const idea=ideas.find(x=>x.id===id);
+    if(!idea&&id!=="new")return false;
+    openForm(idea||null);return true;
+  });
+  function openFilters(){setDraftTripType(tripType);setDraftYears([...selectedYears]);setDraftPlace(selectedPlace);setFiltersOpen(true)}
   function openForm(idea:TripIdea|null,promote=false){if(demo){notify("เข้าสู่ระบบเพื่อเพิ่มหรือแก้ไขรายการ");return}setEditing({idea,promote})}
   async function toggleFavorite(idea:TripIdea){
     if(favoriteBusyId)return;
@@ -225,45 +349,42 @@ export function TripIdeasPage({initialIdeas,initialEditId,demo,currentUserId}:{i
   }
   function convertToTrip(idea:TripIdea){if(demo){notify("เข้าสู่ระบบเพื่อสร้างทริปจริง");return}router.push(`/?tripIdea=${encodeURIComponent(idea.id)}`)}
   return <div className="app-shell flow-shell trip-ideas-page-shell">
-    {toast&&typeof document!=="undefined"?createPortal(<div className="toast toast-success" role="status" aria-live="polite"><CheckCircle2 size={17}/>{toast}</div>,document.body):null}
+    {toast&&typeof document!=="undefined"?<Toast>{toast}</Toast>:null}
     <main>
-      <header className="mobile-head flow-header"><Link className="brand" href="/" aria-label="RouteRao · หน้าแรก"><Image src="/routerao-logo-transparent-512.png" alt="RouteRao" width={48} height={48} priority unoptimized/><div>RouteRao<small>travel smarter together</small></div></Link><nav className="mobile-actions" aria-label="เมนูหลัก"><button className="icon-btn home-refresh-btn" type="button" onClick={()=>void refreshAll()} disabled={refreshing} aria-label="รีเฟรช" title="รีเฟรช"><RefreshCw className={refreshing?"analytics-refresh-spinning":""} size={24}/></button><InvitationNotifications onChanged={invitationChanged}/></nav></header>
+      <header className="mobile-head flow-header"><Brand /><nav className="mobile-actions" aria-label="เมนูหลัก"><RefreshButton onClick={()=>void refreshAll()} busy={refreshing} /><InvitationNotifications onChanged={invitationChanged}/></nav></header>
       <div className="trip-ideas-screen">
-        <PageIntro title="ทริปที่เล็งไว้" titleIcon={<NavIcon name="radar" filled width={25} height={25} aria-hidden="true" />} subtitle={<>เก็บแพลนที่อยากไปไว้ที่นี่ แล้วออกเดินทางด้วยกัน</>}/>
-        <div className="trip-ideas-search-row"><label className="trip-search trip-ideas-search"><Search size={20}/><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="ค้นหาทริป เมือง หรือประเทศ" aria-label="ค้นหาทริป เมือง หรือประเทศ"/>{query?<button type="button" onClick={()=>setQuery("")} aria-label="ล้างคำค้นหา"><X size={15}/></button>:null}</label><button className={`trip-directory-filter-toggle ${filtersOpen||hasActiveTripFilters?"active":""}`} type="button" onClick={openFilters} aria-expanded={filtersOpen} aria-label="ตั้งค่าตัวกรอง" title="ตั้งค่าตัวกรอง"><Settings2 size={21}/>{hasActiveTripFilters?<i className="notification-dot trip-directory-filter-dot" aria-label="กำลังใช้ตัวกรอง"/>:null}</button><button className="trip-ideas-add-button" type="button" onClick={()=>openForm(null)} aria-label="เพิ่มทริปที่เล็งไว้" title="เพิ่มทริปที่เล็งไว้"><Plus size={21}/></button></div>
+        <PageIntro title="ทริปที่เล็งไว้" titleIcon={<NavIcon name="radar" filled width={25} height={25} aria-hidden="true" />} subtitle="เก็บแพลนที่อยากไปไว้ที่นี่ แล้วออกเดินทางด้วยกัน"/>
+        <TripDirectoryControls query={query} onQuery={setQuery} expanded={filtersOpen} active={hasActiveTripFilters} openFilters={openFilters} addLabel="เพิ่มทริปที่เล็งไว้" onAdd={()=>openForm(null)} />
         {filtersOpen?<BottomSheet
           title="เลือกตัวกรองทริป"
-          subtitle="เลือกปีและผู้ร่วมทริปได้หลายคน แล้วกดแสดงผล"
+          subtitle="เลือกจุดหมายและปีที่ต้องการเดินทาง"
           closeLabel="ยกเลิก"
           onClose={()=>setFiltersOpen(false)}
-          onSubmit={event=>{event.preventDefault();setTripType(draftTripType);setSelectedYears([...draftYears].sort((a,b)=>Number(b)-Number(a)));setSelectedMembers([...draftMembers]);setFiltersOpen(false)}}
-          className="trip-directory-filter-sheet"
+          onSubmit={event=>{event.preventDefault();setTripType(draftTripType);setSelectedYears([...draftYears].sort((a,b)=>Number(b)-Number(a)));setSelectedPlace(draftPlace);setFiltersOpen(false)}}
+          className="trip-directory-filter-sheet idea-art-filter"
           bodyClassName="bottom-sheet-body trip-directory-filter-body"
           submitLabel="แสดงผล"
           deleteLabel="รีเซ็ตตัวกรอง"
           deleteIcon={<RotateCcw size={18}/>}
-          onDelete={()=>{setDraftTripType("all");setDraftYears([]);setDraftMembers([]);setSelectedMembers([]);setTripType("all");setSelectedYears([]);setFiltersOpen(false)}}
+          onDelete={()=>{setDraftTripType("all");setDraftYears([]);setDraftPlace("");setSelectedPlace("");setTripType("all");setSelectedYears([]);setFiltersOpen(false)}}
         >
-          <section className="trip-directory-filter-section">
-            <h3>ประเภททริป</h3>
-            <div className="trip-type-options status-filter trip-directory-type-options trip-idea-trip-type-options" role="group" aria-label="ประเภททริป">
-              {tripTypes.map(({value,label,Icon})=><button type="button" key={value} className={`${draftTripType===value?"active":""} status-${value}`} onClick={()=>setDraftTripType(value)} aria-pressed={draftTripType===value}><Icon size={24}/><span><strong>{label}</strong></span></button>)}
-            </div>
-          </section>
+          <TripTypeFilter options={tripTypes} value={draftTripType} onChange={next=>{setDraftTripType(next);setDraftPlace("")}} />
+          <PlaceFilter type={draftTripType} value={draftPlace} onChange={setDraftPlace} />
           {availableYears.length?<section className="trip-directory-filter-section">
             <h3>ปีที่เดินทาง</h3>
             <div className="year-filter" role="group" aria-label="ปีที่เดินทาง">
-              <button type="button" className={!draftYears.length?"active":""} onClick={()=>setDraftYears([])} aria-pressed={!draftYears.length}>ทุกปี</button>
-              {availableYears.map(year=>{const value=String(year);const active=draftYears.includes(value);return <button type="button" key={year} className={active?"active":""} onClick={()=>setDraftYears(current=>active?current.filter(item=>item!==value):[...current,value])} aria-pressed={active}>{year}</button>})}
+              <OnlineButton type="button" className={!draftYears.length?"active":""} onClick={()=>setDraftYears([])} aria-pressed={!draftYears.length}>ทุกปี</OnlineButton>
+              {availableYears.map(year=>{const value=String(year);const active=draftYears.includes(value);return <OnlineButton type="button" key={year} className={active?"active":""} onClick={()=>setDraftYears(current=>active?current.filter(item=>item!==value):[...current,value])} aria-pressed={active}>{year}</OnlineButton>})}
             </div>
           </section>:null}
-          <TripMemberFilter members={filterMembers} selected={draftMembers} onChange={setDraftMembers}/>
         </BottomSheet>:null}
         <TripSegmentedFilter value={kindFilter} options={kindFilters} onChange={setKindFilter} ariaLabel="กรองทริปที่เล็งไว้" tripLabel="ทริป" className="trip-ideas-type-filter"/>
+        <TripGrouping value={groupBy} onChange={setGroupBy} />
         <section className="trip-ideas-list" aria-label="รายการทริปที่เล็งไว้">
-          {refreshing?<FetchSkeleton rows={4} label="กำลังโหลดทริปที่เล็งไว้" />:filteredIdeas.length?<div className="trip-idea-groups">
-            {plannedIdeas.length?<section className="trip-ideas-group" aria-label="ทริปที่เล็งไว้"><div className="trip-ideas-grid">{plannedIdeas.map(idea=><IdeaCard key={idea.id} idea={idea} edit={()=>openForm(idea)} convert={()=>convertToTrip(idea)} share={()=>setSharing(idea)} toggleFavorite={()=>void toggleFavorite(idea)} favoriteBusy={favoriteBusyId===idea.id}/>)}</div></section>:null}
-            {somedayIdeas.length?<section className="trip-ideas-group" aria-label="ลิสต์สักวันหนึ่ง">{kindFilter==="all"?<div className="trip-ideas-divider"><span/><h2>ลิสต์สักวันหนึ่ง</h2><span/></div>:null}<div className="trip-ideas-grid">{somedayIdeas.map(idea=><IdeaCard key={idea.id} idea={idea} edit={()=>openForm(idea)} share={()=>setSharing(idea)} toggleFavorite={()=>void toggleFavorite(idea)} favoriteBusy={favoriteBusyId===idea.id}/>)}</div></section>:null}
+          {refreshing&&!ideas.length?<FetchSkeleton rows={4} label="กำลังโหลดทริปที่เล็งไว้" />:filteredIdeas.length?<div className="trip-idea-groups">
+            {sections.map(([title,entries])=><section key={title} className="trip-ideas-group" aria-label={title}>
+              {groupBy!=="kind"||title==="ลิสต์สักวันหนึ่ง"?<div className="trip-ideas-divider"><span/><h2>{title} · {entries.length}</h2><span/></div>:null}
+              <div className="trip-ideas-grid">{entries.map(idea=><IdeaCard key={idea.id} idea={idea} edit={()=>openForm(idea)} convert={()=>convertToTrip(idea)} share={()=>setSharing(idea)} toggleFavorite={()=>void toggleFavorite(idea)} favoriteBusy={favoriteBusyId===idea.id}/>)}</div></section>)}
           </div>:<EmptyState icon={Search} title={hasActiveTripFilters?"ไม่พบทริปที่ตรงกับตัวกรอง":query?"ไม่พบทริปที่ค้นหา":kindFilter==="favorite"?"ยังไม่มีทริปที่ติดดาว":kindFilter!=="all"?"ยังไม่มีทริปในหมวดนี้":"ยังไม่มีทริปที่เล็งไว้"} description={hasActiveTripFilters?"ลองเปลี่ยนประเภททริปหรือปีที่เลือก":query?"ลองค้นหาด้วยชื่อเมืองหรือประเทศอื่น":kindFilter==="favorite"?"กดหัวใจบนการ์ดทริปที่เล็งไว้เพื่อเก็บไว้ที่นี่":kindFilter!=="all"?"ลองเลือกหมวดอื่น หรือเพิ่มทริปใหม่":"เพิ่มสถานที่ที่อยากไปเก็บไว้ก่อนได้"} action="สร้างทริปที่เล็งไว้" onClick={()=>openForm(null)}/>}
         </section>
       </div>

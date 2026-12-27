@@ -1,7 +1,9 @@
 "use client";
 
+import { EditButton } from "./ui/buttons";
+import { OnlineButton } from "@/src/components/online-controls";
 import { useRef, useState, type ReactNode } from "react";
-import { LoaderCircle, Pencil } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { SquareImageCropper } from "./square-image-cropper";
 import { AttachmentPreviewOverlay } from "./attachment-preview-overlay";
 
@@ -19,11 +21,11 @@ export function ProfileAvatarEditor({ children, save, imageUrl }: { children: Re
   }
   return <div className="profile-avatar-editor">
     <div style={{ position: "relative" }}>
-    <button type="button" className="profile-avatar-upload" onClick={() => setPreview(true)} disabled={!imageUrl || busy} aria-label="ดูรูปโปรไฟล์" aria-busy={busy}>
+    <OnlineButton type="button" className="profile-avatar-upload" onClick={() => setPreview(true)} disabled={!imageUrl || busy} aria-label="ดูรูปโปรไฟล์" aria-busy={busy}>
       {children}
       {busy && <span className="profile-avatar-loading" role="status" aria-label="กำลังบันทึกรูปโปรไฟล์"><LoaderCircle size={25} /></span>}
-    </button>
-    <button type="button" className="profile-avatar-pencil" onClick={() => input.current?.click()} disabled={busy} aria-label="เปลี่ยนรูปโปรไฟล์" aria-busy={busy}><Pencil size={15} /></button>
+    </OnlineButton>
+    <EditButton onlineOnly type="button" className="profile-avatar-pencil" onClick={() => input.current?.click()} disabled={busy} aria-label="เปลี่ยนรูปโปรไฟล์" aria-busy={busy} />
     </div>
     <input ref={input} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
       const file = event.target.files?.[0]; event.target.value = "";

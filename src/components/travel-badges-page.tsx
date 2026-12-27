@@ -1,26 +1,16 @@
 "use client";
 
+import { SearchField } from "./ui/search-field";
+import "./travel-badges-page.css";
+import { BackButton } from "@/src/components/ui/buttons";
+import { useOfflineFilterReset, OnlineButton } from "@/src/components/online-controls";
 import Image from "next/image";
 import Link from "next/link";
 import { badgeMatchesCategory, badgesHrefForScope, canRemoveManualBadgeVisit, latestTripBadges } from "@/src/lib/travel-badges";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import {
-  ArrowRight,
-  ArrowLeft,
-  Download,
-  CheckCircle2,
-  Flame,
-  Globe2,
-  Grid2X2,
-  LockKeyhole,
-  Map as MapIcon,
-  Maximize2,
-  Trophy,
-  X,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Toast } from "./ui/toast";
+import { AttachmentPreviewOverlay } from "./attachment-preview-overlay";
+import { ArrowRight, Download, CheckCircle2, Search, Globe2, Grid2X2, LockKeyhole, Plus, Map as MapIcon, Maximize2, Trophy, ZoomIn, ZoomOut } from "lucide-react";
 import type {
   TravelBadge,
   TravelBadgeCategory,
@@ -247,8 +237,6 @@ function BadgeArtwork({
 }
 
 function BadgePreviewDialog({ badge, close, removeManualVisit }: { badge: TravelBadge; close: () => void; removeManualVisit: () => Promise<void> }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const [failed, setFailed] = useState(false);
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState("");
@@ -271,139 +259,64 @@ function BadgePreviewDialog({ badge, close, removeManualVisit }: { badge: Travel
       setRemoving(false);
     }
   }
-  useEffect(() => {
-    dialogRef.current?.showModal();
-  }, []);
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape" && !removalLock.current) close(); };
-    document.addEventListener("keydown", handleKeyDown);
-    document.body.classList.add("has-badge-preview");
-    document.documentElement.classList.add("has-badge-preview");
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.classList.remove("has-badge-preview");
-      document.documentElement.classList.remove("has-badge-preview");
-    };
-  }, [close]);
-
-  return createPortal(
-    <dialog ref={dialogRef} className="badge-preview-backdrop" onCancel={(event) => { event.preventDefault(); requestClose(); }} onClick={(event) => { if (event.target === event.currentTarget) requestClose(); }} aria-labelledby="badge-preview-title" aria-busy={removing}>
-      <section className="badge-preview-dialog">
-        <button type="button" className="badge-preview-close" disabled={removing} onClick={requestClose} aria-label="ปิดรูปเข็มกลัด" autoFocus><X size={22} /></button>
-        <div className="badge-preview-image">
-          {failed ? <p role="alert">โหลดรูปไม่สำเร็จ กรุณาปิดแล้วลองอีกครั้ง</p> : <Image src={badge.image} alt={`เข็มกลัด ${badge.nameTh}`} fill sizes="(max-width: 600px) 84vw, 560px" unoptimized loading="eager" onError={() => setFailed(true)} />}
-        </div>
-        <div className="badge-preview-copy">
-          <h2 id="badge-preview-title">{badge.nameTh}</h2>
-          <p>{badge.nameEn}</p>
+  return <AttachmentPreviewOverlay
+    preview={{url:badge.image,title:badge.nameTh,mimeType:"image/png"}}
+    onClose={requestClose} closeLabel="ปิดรูปเข็มกลัด" busy={removing}
+    footer={<div className="badge-preview-copy">
+      <p>{badge.nameEn}</p>
           {canRemoveManualBadgeVisit(badge) ? <div className="badge-manual-removal">
             {confirmRemoval ? <>
               <p>ยกเลิกสถานะเคยไปแล้วที่กดรับเองใช่ไหม?</p>
               <div>
                 <button type="button" disabled={removing} onClick={() => { setConfirmRemoval(false); setError(""); }}>เก็บไว้</button>
-                <button type="button" disabled={removing} onClick={removeVisit}>{removing ? "กำลังยกเลิก…" : "ยืนยันยกเลิก"}</button>
+                <OnlineButton type="button" disabled={removing} onClick={removeVisit}>{removing ? "กำลังยกเลิก…" : "ยืนยันยกเลิก"}</OnlineButton>
               </div>
-            </> : <button type="button" onClick={() => setConfirmRemoval(true)}>ยกเลิกเคยไปแล้ว</button>}
+            </> : <OnlineButton type="button" onClick={() => setConfirmRemoval(true)}>ยกเลิกเคยไปแล้ว</OnlineButton>}
             {error ? <p role="alert">{error}</p> : null}
           </div> : null}
-        </div>
-      </section>
-    </dialog>, document.body
-  );
+    </div>}
+  />;
 }
 
-function BadgeGridCard({
-  badge,
-  selected,
-  previewReady,
-  selectBadge,
-  preparePreview,
-  clearPreview,
-  previewBadge,
-  saveManualVisit,
-}: {
+type VisitProps = {
   badge: TravelBadge;
-  selected: boolean;
-  previewReady: boolean;
-  selectBadge: (badgeId: string) => void;
-  preparePreview: (badgeId: string) => void;
-  clearPreview: () => void;
+  saving: boolean;
+  onVisit: (badge: TravelBadge) => void;
   previewBadge: (badge: TravelBadge) => void;
-  saveManualVisit: (badgeId: string, visitedOn: string) => Promise<void>;
-}) {
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+};
 
-  async function unlockToday() {
-    setSaving(true);
-    setError("");
-    const now = new Date();
-    const today = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-    try {
-      const save = saveManualVisit(badge.id, today);
-      clearPreview();
-      await save;
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "บันทึกไม่สำเร็จ");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function selectCard() {
-    selectBadge(badge.id);
-    if (!badge.unlocked) preparePreview(badge.id);
-  }
-
-  return (
-    <article tabIndex={-1} data-travel-badge-card={badge.id} className={`travel-badge-card ${badge.unlocked ? "is-unlocked" : "is-locked"} ${selected ? "is-selected" : ""} ${previewReady ? "is-preview-ready" : ""}`}>
-      {badge.unlocked ? (
-        <button
-          type="button"
-          className="travel-badge-grid-artwork-button"
-          onClick={() => {
-            selectBadge(badge.id);
-            clearPreview();
-            previewBadge(badge);
-          }}
-          aria-label={`เลือกและดูรูปเข็มกลัด ${badge.nameTh} แบบเต็มจอ`}
-        >
-          <BadgeArtwork badge={badge} size={102} width={96} />
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="travel-badge-grid-artwork-button"
-          onClick={selectCard}
-          aria-label={`เลือก ${badge.nameTh} และแสดงปุ่มเคยไปแล้ว`}
-        >
-          <BadgeArtwork badge={badge} size={102} width={96} />
-        </button>
-      )}
-      <button
-        type="button"
-        className="travel-badge-card-main"
-        onClick={selectCard}
-        aria-pressed={selected}
-        aria-label={`เลือก ${badge.nameTh}`}
-      >
-        <strong>{badge.nameTh}</strong>
-        <small>{badge.nameEn}</small>
-        <span className="travel-badge-status">{badge.unlocked ? <><CheckCircle2 size={12} /> {badge.visits.length} ทริป</> : <><LockKeyhole size={12} /> ยังไม่ปลดล็อก</>}</span>
-      </button>
-      {canRemoveManualBadgeVisit(badge) ? <button type="button" className="badge-manual-manage" disabled={saving} onClick={() => previewBadge(badge)} aria-label={`ยกเลิกเคยไปแล้ว ${badge.nameTh}`}>ยกเลิกเคยไปแล้ว</button> : null}
-      {previewReady && !badge.unlocked ? <div className="travel-badge-preview-trigger is-unlock-prompt">
-        <button type="button" disabled={saving} onClick={unlockToday}>{saving ? "กำลังบันทึก…" : "เคยไปแล้ว"}</button>
-        {error ? <small>{error}</small> : null}
-      </div> : null}
-    </article>
-  );
+function VisitAction({badge, saving, onVisit, previewBadge}: VisitProps) {
+  if (saving) return <button type="button" className="visit-action" disabled>กำลังบันทึก…</button>;
+  if (badge.unlocked) return <button type="button" className="visit-action is-earned"
+    aria-label={`ดูเข็มกลัด ${badge.nameTh}`} onClick={() => previewBadge(badge)}>
+    <CheckCircle2 size={14}/>{badge.visits.length ? `${badge.visits.length} ทริป` : "ไปมาแล้ว"}
+  </button>;
+  return <OnlineButton type="button" className="visit-action"
+    aria-label={`เคยไปแล้ว ${badge.nameTh}`} onClick={() => onVisit(badge)}>
+    <Plus size={14}/>เคยไปแล้ว
+  </OnlineButton>;
 }
+
+const BadgeGridCard = memo(function BadgeGridCard({
+  selected, selectBadge, ...props
+}: VisitProps & { selected: boolean; selectBadge: (id:string)=>void }) {
+  const {badge, previewBadge, saving} = props;
+  return <article tabIndex={-1} data-travel-badge-card={badge.id} className={`travel-badge-card ${badge.unlocked ? "is-unlocked" : "is-locked"} ${selected ? "is-selected" : ""}`}>
+    <button type="button" className="travel-badge-card-main" aria-pressed={selected}
+      aria-label={`${badge.unlocked ? "ดูรูปเข็มกลัด" : "เลือก"} ${badge.nameTh}`}
+      onClick={() => { selectBadge(badge.id); if (badge.unlocked && !saving) previewBadge(badge); }}>
+      <BadgeArtwork badge={badge} size={102} width={96}/>
+      <strong>{badge.nameTh}</strong>
+      <small>{badge.nameEn}</small>
+    </button>
+    <VisitAction {...props}/>
+  </article>;
+});
 
 function focusBadgeCard(id: string, smooth = true) {
   const card = document.querySelector<HTMLElement>(`[data-travel-badge-card="${CSS.escape(id)}"]`);
   if (!card) return;
-  const sticky = document.querySelector<HTMLElement>(".badges-sticky-map, .badges-sticky-filter");
+  const sticky = document.querySelector<HTMLElement>(".badges-sticky-filter");
   const stickyTop = sticky ? parseFloat(getComputedStyle(sticky).top) || 0 : 0;
   card.style.scrollMarginTop = `${(sticky?.getBoundingClientRect().height || 0) + stickyTop + 12}px`;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -431,6 +344,9 @@ export function TravelBadgesPage({
   initialFocus?: string;
 }) {
   const [category, setCategory] = useState<BadgeFilter>(initialCategory);
+  useOfflineFilterReset(() => {
+    setCategory("all");
+  });
   const badgesHref = badgesHrefForScope(highlightScope);
   const [selectedId, setSelectedId] = useState<string | null>(initialFocus || null);
   const [badges, setBadges] = useState(collection.badges);
@@ -439,7 +355,16 @@ export function TravelBadgesPage({
     setSourceCollection(collection);
     setBadges(collection.badges);
   }
-  const [previewReadyId, setPreviewReadyId] = useState<string | null>(null);
+  const filterAnchor = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState("");
+  const [pending, setPending] = useState<Set<string>>(() => new Set());
+  const savingIds = useRef(new Set<string>());
+  const [feedback, setFeedback] = useState<{message:string; error?:boolean} | null>(null);
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = setTimeout(() => setFeedback(null), 2800);
+    return () => clearTimeout(timer);
+  }, [feedback]);
   const [previewBadge, setPreviewBadge] = useState<TravelBadge | null>(null);
   const mapSection = useRef<HTMLElement>(null);
   const [savingMap, setSavingMap] = useState(false);
@@ -452,9 +377,9 @@ export function TravelBadgesPage({
     const items = badges.filter((badge) => badge.category === key);
     return [key, { unlocked: items.filter((badge) => badge.unlocked).length, total: items.length }];
   })) as TravelBadgeCollection["totals"], [badges]);
-  const selected = badges.find((badge) => badge.id === selectedId && badgeMatchesCategory(badge, category))
-    || visibleBadges.find((badge) => badge.unlocked)
-    || visibleBadges[0];
+  const selected = badges.find((badge) => badge.id === selectedId && badgeMatchesCategory(badge, category));
+  const term = query.trim().toLowerCase();
+  const results = term ? visibleBadges.filter(b => (b.nameTh+" "+b.nameEn).toLowerCase().includes(term)) : visibleBadges;
   const allUnlocked = Object.values(totals).reduce((sum, item) => sum + item.unlocked, 0);
   const allBadges = badges.length;
   const filterTotals = {...totals, international: {
@@ -473,19 +398,8 @@ export function TravelBadgesPage({
     return () => { cancelled = true; cancelAnimationFrame(frame); };
   }, [embedded, initialFocus]);
 
-  useEffect(() => {
-    if (!previewReadyId) return;
-    const closeOnOutsidePress = (event: PointerEvent) => {
-      const card = (event.target as Element | null)?.closest?.("[data-travel-badge-card]");
-      if (card?.getAttribute("data-travel-badge-card") !== previewReadyId) setPreviewReadyId(null);
-    };
-    document.addEventListener("pointerdown", closeOnOutsidePress);
-    return () => document.removeEventListener("pointerdown", closeOnOutsidePress);
-  }, [previewReadyId]);
-
-
-  async function mutateManualVisit(badgeId: string, visitedOn?: string) {
-    const previous = badges.find((badge) => badge.id === badgeId);
+  const mutateManualVisit = useCallback(async (previous: TravelBadge, visitedOn?: string) => {
+    const badgeId = previous.id;
     if (!visitedOn && (!previous || !canRemoveManualBadgeVisit(previous))) {
       throw new Error("ยกเลิกได้เฉพาะเข็มกลัดที่กดรับเองและไม่ได้เชื่อมกับทริป");
     }
@@ -511,19 +425,39 @@ export function TravelBadgesPage({
       if (previous) setBadges((current) => current.map((badge) => badge.id === badgeId ? previous : badge));
       throw error;
     }
+  }, []);
+
+  const markVisited = useCallback(async (badge: TravelBadge) => {
+    if (badge.unlocked || savingIds.current.has(badge.id)) return;
+    savingIds.current.add(badge.id);
+    setPending(new Set(savingIds.current));
+    setSelectedId(badge.id);
+    const now = new Date();
+    const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,10);
+    try {
+      await mutateManualVisit(badge, today);
+      setFeedback({message:"บันทึกแล้ว · " + badge.nameTh});
+    } catch (error) {
+      setFeedback({message:error instanceof Error ? error.message : "บันทึกไม่สำเร็จ", error:true});
+    } finally {
+      savingIds.current.delete(badge.id);
+      setPending(new Set(savingIds.current));
+    }
+  }, [mutateManualVisit]);
+
+  function revealResults() {
+    const anchor = filterAnchor.current;
+    if (anchor && anchor.getBoundingClientRect().top < 0) {
+      anchor.scrollIntoView({block:"start", behavior:"instant"});
+    }
   }
 
   function changeCategory(next: BadgeFilter) {
+    revealResults();
     setCategory(next);
     setSelectedId(null);
-    setPreviewReadyId(null);
+    setQuery("");
     setMapMessage("");
-  }
-
-  function selectBadgeFromMap(id: string) {
-    setSelectedId(id);
-    setPreviewReadyId(null);
-    window.requestAnimationFrame(() => focusBadgeCard(id));
   }
 
   const mapCategory = category;
@@ -532,7 +466,7 @@ export function TravelBadgesPage({
   const mapSummary = category === "all"
     ? [`ไปมาแล้ว ${allUnlocked} จาก ${allBadges} จุดหมาย`, `ไทย ${totals.thailand.unlocked}/${totals.thailand.total} จังหวัด · ญี่ปุ่น ${totals.japan.unlocked}/${totals.japan.total} จังหวัด`, `นานาชาติ ${totals.international.unlocked}/${totals.international.total} ประเทศ`]
     : [`ไปมาแล้ว ${totals[category].unlocked} จาก ${totals[category].total} ${category === "international" ? "ประเทศ" : "จังหวัด"}`];
-  const showMap = category === "thailand" || category === "japan";
+  const showMap = !term && (category === "thailand" || category === "japan");
   const exportKey = JSON.stringify([category, mapTitle, mapSummary, visibleBadges.filter(badge => badge.unlocked).map(badge => badge.id)]);
   useEffect(() => {
     if (embedded || !showMap || !mapSection.current) return;
@@ -551,8 +485,8 @@ export function TravelBadgesPage({
     };
     const observer = new MutationObserver(prepare);
     observer.observe(mapSection.current, { childList: true, subtree: true });
-    prepare();
-    return () => { cancelled = true; observer.disconnect(); };
+    const timer = setTimeout(prepare, 350);
+    return () => { cancelled = true; clearTimeout(timer); observer.disconnect(); };
   }, [embedded, exportKey, showMap]);
 
   async function saveMap() {
@@ -590,11 +524,9 @@ export function TravelBadgesPage({
   return (
     <div className={embedded ? "badges-stats-embedded" : "app-shell flow-shell badges-page-shell badges-detail-page"}>
       <ContentRoot id={embedded ? "travel-badges" : undefined} className={embedded ? "analytics-badge-content" : undefined}>
-        {!embedded ? <div className="badges-back-bar"><Link href="/analytics#travel-badges" className="icon-btn badges-back" aria-label="กลับหน้าสถิติ"><ArrowLeft size={22} /></Link></div> : null}
-
         <div className="badges-screen badges-screen-redesign">
           <section className="badges-intro">
-            <span className="badges-intro-icon"><Trophy size={20} /></span>
+            {embedded ? <span className="badges-intro-icon"><Trophy size={20} /></span> : <BackButton href="/analytics#travel-badges" className="badges-back" aria-label="กลับหน้าสถิติ" />}
             <div>
               {embedded ? <h2>เข็มกลัดการเดินทาง</h2> : <h1>เข็มกลัดการเดินทาง</h1>}
               <p>เก็บทุกการเดินทาง ให้กลายเป็นความทรงจำ</p>
@@ -602,27 +534,40 @@ export function TravelBadgesPage({
             {embedded ? <Link className="badges-see-all" href={badgesHref}>ดูทั้งหมด <ArrowRight size={15} /></Link> : null}
           </section>
 
-          {!embedded ? <><section className={`badge-progress-grid${showMap ? "" : " badges-sticky-filter"}`} aria-label="ความคืบหน้าการสะสม">
+          {!embedded ? <>
+          <div ref={filterAnchor} className="badge-results-anchor" aria-hidden="true" />
+          <div className="badges-sticky-filter">
+          <section className="badge-progress-grid" aria-label="ความคืบหน้าการสะสม">
             {filters.map(({ key, label, Icon }) => {
               const total = key === "all" ? { unlocked: allUnlocked, total: allBadges } : filterTotals[key];
               return (
-                <button type="button" key={key} className={category === key ? "is-active" : ""} onClick={() => changeCategory(key)} aria-pressed={category === key}>
+                <OnlineButton type="button" key={key} className={category === key ? "is-active" : ""} onClick={() => changeCategory(key)} aria-pressed={category === key}>
                   <span className={`badge-stat-icon is-${key}`}><Icon size={18} /></span>
                   <span>{label}<small>{total.unlocked} / {total.total}</small></span>
-                </button>
+                </OnlineButton>
               );
             })}
           </section>
 
-          {showMap ? <section ref={mapSection} className="badge-map-section badge-map-compact badge-map-expanded badges-sticky-map">
+            <SearchField className="badge-search" value={query} placeholder="ค้นหาจังหวัดหรือประเทศ" clearLabel="ล้างการค้นหา" onChange={value=>{revealResults();setQuery(value)}} />
+          </div>
+          {showMap ? <section ref={mapSection} className="badge-map-section badge-map-compact badge-map-expanded badge-region-map">
             <div className="badge-map-copy">
               <h2>{mapTitle}</h2>
               <div className="badge-map-counts">{mapSummary.map(line => <strong key={line}>{line}</strong>)}</div>
             </div>
-            <AdministrativeMap key={mapCategory} category={mapCategory} badges={mapBadges} selectedId={selected?.id} selectBadge={selectBadgeFromMap} />
+            <progress className="ux-meter" aria-label="พื้นที่ที่เคยไป" value={mapBadges.filter(b=>b.unlocked).length} max={mapBadges.length||1}/>
+            <select className="ux-area" aria-label="เลือกพื้นที่บนแผนที่" value={selected?.id||""} onChange={e=>setSelectedId(e.target.value||null)}>
+              <option value="">เลือกพื้นที่บนแผนที่</option>
+              {mapBadges.map(b=><option key={b.id} value={b.id}>{b.unlocked?"✓ ":""}{b.nameTh}</option>)}
+            </select>
+            <AdministrativeMap key={mapCategory} category={mapCategory} badges={mapBadges} selectedId={selected?.id} selectBadge={setSelectedId} />
             <div className="badge-map-footer">
               <div className="administrative-map-legend"><span className="is-visited" /> ไปมาแล้ว <span /> ยังไม่ได้ไป</div>
               <button type="button" className="badge-map-save" aria-label="บันทึกรูปแผนที่" title="บันทึกรูปแผนที่" disabled={savingMap || mapFile?.key !== exportKey} onClick={saveMap}><Download size={20} /></button>
+            </div>
+            <div className="region-selection" aria-live="polite">
+              {selected ? <><strong>{selected.nameTh}</strong><VisitAction badge={selected} saving={pending.has(selected.id)} onVisit={markVisited} previewBadge={setPreviewBadge}/></> : <span>แตะจังหวัดบนแผนที่เพื่อบันทึกว่าเคยไป</span>}
             </div>
             {mapMessage ? <p className="badge-map-feedback" role="status">{mapMessage}</p> : null}
           </section> : null}
@@ -631,8 +576,7 @@ export function TravelBadgesPage({
           {embedded ? progressCard : null}
           {embedded && recentBadges.length ? <div className="badge-destination-highlight badge-recent-highlight">
             <Link href={badgesHref} className="badge-recent-copy" aria-label="ดูเข็มกลัดล่าสุดทั้งหมด">
-              <strong>เข็มกลัด<br />ล่าสุด</strong>
-              <small>จากทริปล่าสุด<br />ย้อนหลัง 4 อัน</small>
+              <strong>ล่าสุด</strong>
             </Link>
             <div className="badge-recent-list">
               {recentBadges.map(({ badge, source, earnedOn }) => <Link scroll={false} href={badgesHrefForScope(highlightScope, badge.id)} className="badge-recent-item" key={badge.id} title={`${badge.nameTh} · ${source} · ${earnedOn}`} aria-label={`ดูเข็มกลัด ${badge.nameTh}`}>
@@ -646,28 +590,21 @@ export function TravelBadgesPage({
           {embedded && !recentBadges.length ? <p className="badge-summary-empty">ยังไม่มีเข็มกลัดจากทริปที่เดินทางในหมวดนี้</p> : null}
           {!embedded ? <section className="badge-cabinet-section">
             <div className="badges-section-head badge-collection-heading">
-              <div><span><Flame size={14} /> COLLECTION</span><h2>{category === "all" ? "คอลเลกชันของคุณ" : `เข็มกลัด · ${CATEGORY_META[category].label}`}</h2></div>
+              <div><h2>{category === "all" ? "คอลเลกชันของคุณ" : `เข็มกลัด · ${CATEGORY_META[category].label}`}</h2></div>
               <strong>{category === "all" ? allUnlocked : filterTotals[category].unlocked}/{category === "all" ? allBadges : filterTotals[category].total}</strong>
             </div>
+
+            {!results.length && <p className="badge-summary-empty">ไม่พบจุดหมายที่ค้นหา</p>}
             <div className="badge-collection-grid">
-              {visibleBadges.map((badge) => (
-                <BadgeGridCard
-                  key={badge.id}
-                  badge={badge}
-                  selected={selected?.id === badge.id}
-                  previewReady={previewReadyId === badge.id}
-                  selectBadge={setSelectedId}
-                  preparePreview={setPreviewReadyId}
-                  clearPreview={() => setPreviewReadyId(null)}
-                  previewBadge={setPreviewBadge}
-                  saveManualVisit={mutateManualVisit}
-                />
-              ))}
+              {results.map(badge => <BadgeGridCard key={badge.id} badge={badge}
+                selected={selected?.id === badge.id} selectBadge={setSelectedId}
+                previewBadge={setPreviewBadge} saving={pending.has(badge.id)} onVisit={markVisited}/>)}
             </div>
           </section> : null}
         </div>
       </ContentRoot>
-      {previewBadge ? <BadgePreviewDialog key={previewBadge.id} badge={previewBadge} close={() => setPreviewBadge(null)} removeManualVisit={() => mutateManualVisit(previewBadge.id)} /> : null}
+      <Toast error={feedback?.error}>{feedback?.message}</Toast>
+      {previewBadge ? <BadgePreviewDialog key={previewBadge.id} badge={previewBadge} close={() => setPreviewBadge(null)} removeManualVisit={() => mutateManualVisit(previewBadge)} /> : null}
     </div>
   );
 }

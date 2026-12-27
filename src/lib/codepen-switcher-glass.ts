@@ -259,6 +259,10 @@ function buildFilter(
 }
 
 function attachCodepenGlass(element: HTMLElement, config: SwitcherGlassConfig) {
+  // The bar already has a native CSS backdrop. Avoid generating displacement
+  // maps on touch devices, where the extra filter also slows page scrolling.
+  if (matchMedia("(pointer: coarse), (prefers-reduced-motion: reduce)").matches)
+    return { rebuild() {}, destroy() {} };
   element.dataset.glassEngine = "svg-refraction";
   const refract = document.createElement("span");
   refract.className = "codepen-switcher-refract";
@@ -277,10 +281,13 @@ function attachCodepenGlass(element: HTMLElement, config: SwitcherGlassConfig) {
     });
   };
 
+  let lastWidth = 0, lastHeight = 0;
   const rebuild = () => {
     const width = Math.round(element.offsetWidth);
     const height = Math.round(element.offsetHeight);
-    if (width < 4 || height < 4) return;
+    if (width < 4 || height < 4 || (width === lastWidth && height === lastHeight)) return;
+    lastWidth = width;
+    lastHeight = height;
     filterNode?.remove();
     filterNode = null;
     const id = `pack-go-switcher-${Math.random().toString(36).slice(2, 10)}`;

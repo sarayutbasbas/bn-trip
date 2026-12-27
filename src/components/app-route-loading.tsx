@@ -111,7 +111,7 @@ export function AppRouteLoading({ page = "home" }: { page?: LoadingPage }) {
     <main>
       <header className="mobile-head flow-header route-skeleton-header">
         <Link className="brand" href="/" aria-label="RouteRao · หน้าแรก">
-          <Image src="/routerao-logo-transparent-512.png" alt="RouteRao" width={48} height={48} priority unoptimized />
+          <Image className="route-mark" src="/routerao-logo-transparent-512.png" alt="RouteRao" width={48} height={48} priority unoptimized />
           <div>RouteRao<small>travel smarter together</small></div>
         </Link>
         <div className="mobile-actions route-skeleton-header-actions" aria-hidden="true">

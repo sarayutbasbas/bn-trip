@@ -1,18 +1,21 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { AnimalAvatar } from "./ui/animal-avatar";
+import { OnlineButton, useOnline } from "./online-controls";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { UserRound, UsersRound } from "lucide-react";
 import { BottomSheet } from "./bottom-sheet";
 import { budgetAmountSatang, changeAllocation, distribute, effectiveAllocation, formatBudgetAmount, type BudgetAllocation } from "@/src/lib/budget-allocation";
 
 export type BudgetPerson = { key: string; name: string; avatar: string | null };
-const colors = ["#ff7315", "#149c91", "#5478d9", "#ad68d7", "#e05b86", "#b48b26", "#4c9d59", "#a56c52"];
+const colors = ["var(--orange)", "var(--chart-second,#149c91)", "var(--chart-third,#5478d9)", "#ad68d7", "#e05b86", "#b48b26", "#4c9d59", "#a56c52"];
 const money = (value: number) => (value / 100).toLocaleString("th-TH", { maximumFractionDigits: 2 });
 
 export function BudgetAllocationSheet({ tripId, people, budget, saved, onSave, onClose }: {
   tripId: string; people: BudgetPerson[]; budget: number; saved?: BudgetAllocation | null;
   onSave: (allocation: BudgetAllocation | null) => void; onClose: () => void;
 }) {
+  const online = useOnline();
   const total = Math.max(0, Math.round(budget * 100));
   const scale = total || 10000;
   const [draft, setDraft] = useState(() => effectiveAllocation(saved, people.map(p => p.key), scale));
@@ -20,32 +23,11 @@ export function BudgetAllocationSheet({ tripId, people, budget, saved, onSave, o
   const [selected, setSelected] = useState(people[0]?.key || "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
+
   const dragging = useRef(false);
   const percentages = distribute(10000, draft);
   const invalidAmount = editing !== null && budgetAmountSatang(editing.text) > total;
   const person = people.find(p => p.key === selected);
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    const dialog = root.current?.querySelector<HTMLElement>('[role="dialog"]');
-    dialog?.setAttribute("tabindex", "-1");
-    dialog?.focus({ preventScroll: true });
-    return () => { if (previous?.isConnected) previous.focus({ preventScroll: true }); };
-  }, []);
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) { event.preventDefault(); onClose(); }
-      if (event.key !== "Tab") return;
-      const nodes = root.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), [tabindex="0"]');
-      if (!nodes?.length) return;
-      const first = nodes[0], last = nodes[nodes.length - 1];
-      const dialog = root.current?.querySelector('[role="dialog"]');
-      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { event.preventDefault(); last.focus({ preventScroll: true }); }
-      if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog)) { event.preventDefault(); first.focus({ preventScroll: true }); }
-    };
-    document.addEventListener("keydown", handler);
-    return () => { document.removeEventListener("keydown", handler); };
-  }, [busy, onClose]);
   async function save(allocation: BudgetAllocation | null) {
     if (busy || (allocation && invalidAmount)) return;
     setBusy(true); setError("");
@@ -77,8 +59,8 @@ export function BudgetAllocationSheet({ tripId, people, budget, saved, onSave, o
     setDraft(current => changeAllocation(current, selected, fraction * scale, scale));
   }
   if (people.length < 2) return null;
-  return createPortal(<BottomSheet title={<><UsersRound size={20}/> งบหลักรายคน</>} subtitle="แบ่งเฉพาะงบหลักของทริป รวม 100%" backdropRef={root} onClose={onClose} busy={busy} backdropClassName="budget-allocation-backdrop"
-    className="budget-allocation-sheet" submitLabel={busy ? "กำลังบันทึก…" : "บันทึกสัดส่วน"} submitDisabled={busy || !people.length || invalidAmount}
+  return createPortal(<BottomSheet title={<><UsersRound size={20}/> งบหลักรายคน</>} subtitle="แบ่งเฉพาะงบหลักของทริป รวม 100%"  onClose={onClose} busy={busy} backdropClassName="budget-allocation-backdrop"
+    className="budget-allocation-sheet" submitLabel={busy ? "กำลังบันทึก…" : "บันทึกสัดส่วน"} submitDisabled={!online || busy || !people.length || invalidAmount}
     onSubmit={event => { event.preventDefault(); return save(draft); }}>
     <div className="budget-allocation-layout">
     <div className="budget-allocation-chart-panel">
@@ -97,7 +79,7 @@ export function BudgetAllocationSheet({ tripId, people, budget, saved, onSave, o
     <div className="budget-allocation-people">
       {people.map((p, index) => <div key={p.key} className={`budget-allocation-person ${selected === p.key ? "is-selected" : ""}`}>
         <button type="button" className="budget-allocation-identity" disabled={busy} onClick={() => setSelected(p.key)} aria-pressed={selected === p.key}>
-          <span className="budget-allocation-avatar" style={{ borderColor: colors[index % colors.length], backgroundImage: p.avatar ? `url("${p.avatar}")` : undefined }}>{!p.avatar && <UserRound size={20}/>}</span>
+          <span className="budget-allocation-avatar" style={{ borderColor: colors[index % colors.length], backgroundImage: p.avatar ? `url("${p.avatar}")` : undefined }}>{!p.avatar && <AnimalAvatar id={p.key}/>}</span>
           <span className="budget-allocation-person-copy"><strong>{p.name}</strong><small style={{ color: colors[index % colors.length] }}>{((percentages[p.key] || 0) / 100).toFixed(2)}%</small></span>
         </button>
         <label className="budget-allocation-amount"><span className="sr-only">งบของ {p.name}</span><span aria-hidden="true" className="budget-allocation-currency">฿</span><input aria-label={`งบของ ${p.name}`} inputMode="decimal" placeholder="0" disabled={busy || total <= 0 || people.length < 2}
@@ -115,7 +97,7 @@ export function BudgetAllocationSheet({ tripId, people, budget, saved, onSave, o
     </div>
     </div>
     {!total && <p className="budget-allocation-note">ยังไม่ได้ตั้งงบทริป แต่ตั้งเปอร์เซ็นต์เพื่อแบ่งค่าใช้จ่ายจริงได้</p>}
-    <div className="budget-allocation-tools"><button type="button" disabled={busy} onClick={() => { setEditing(null); setDraft(effectiveAllocation(null, people.map(p => p.key), scale)); }}>แบ่งเท่ากัน</button>{saved && <button type="button" disabled={busy} onClick={() => void save(null)}>กลับไปหารตามรายการ</button>}</div>
+    <div className="budget-allocation-tools"><button type="button" disabled={busy} onClick={() => { setEditing(null); setDraft(effectiveAllocation(null, people.map(p => p.key), scale)); }}>แบ่งเท่ากัน</button>{saved && <OnlineButton type="button" disabled={busy} onClick={() => void save(null)}>กลับไปหารตามรายการ</OnlineButton>}</div>
     <p className="budget-allocation-note">ใช้เฉพาะค่าใช้จ่ายงบหลัก · Shopping และของฝากเป็นส่วนตัว<br/>ปรับคนหนึ่งแล้วส่วนที่เหลือจะแบ่งอัตโนมัติ ตั้ง 0 สำหรับคนที่ไม่ต้องออก</p>
     {invalidAmount && <p role="alert" className="workspace-error">งบรายคนต้องไม่เกินงบรวม ฿{money(total)}</p>}
     {error && <p role="alert" className="workspace-error">{error}</p>}

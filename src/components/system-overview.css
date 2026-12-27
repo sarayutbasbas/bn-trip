@@ -1,0 +1,393 @@
+.system-heading .ui-button.system-refresh {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.system-refresh .is-refreshing {
+  animation: system-refresh-spin 1s linear infinite;
+}
+@keyframes system-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.system-account-list {
+  display: grid;
+  gap: var(--space-3);
+}
+.system-account header {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.system-account header > div {
+  min-width: 0;
+}
+.system-account h3 {
+  font-size: 15px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.system-account header p {
+  font-size: var(--detail-size);
+  color: var(--muted);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.system-account > small {
+  color: var(--muted);
+  font-size: var(--caption-size);
+}
+.system-account dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 12px 0 8px;
+  gap: 10px;
+}
+.system-account dl > div {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.system-account dt {
+  color: var(--muted);
+  font-size: var(--caption-size);
+}
+.system-account dd {
+  margin: 3px 0 0;
+  font-weight: 700;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.system-method p + p {
+  margin-top: 8px;
+}
+.system-error,
+.system-warning {
+  font-size: var(--detail-size);
+  padding: 12px;
+  border-radius: var(--button-radius);
+  background: var(--brand-soft);
+  color: var(--ink);
+  margin: 12px 0;
+}
+.system-error button {
+  padding: 8px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+  color: var(--ink);
+}
+.system-empty {
+  text-align: center;
+  color: var(--muted);
+}
+@media (min-width: 700px) {
+  .system-account-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.system-screen {
+  font-variant-numeric: tabular-nums;
+  padding-bottom: var(--space-4);
+}
+.system-heading,
+.system-heading small,
+.system-screen h2,
+.system-summary-grid small,
+.system-stamp,
+.system-method summary,
+.provider-usage {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.system-heading {
+  margin-bottom: var(--space-4);
+  gap: var(--space-3);
+}
+.system-heading h1 {
+  font-weight: 750;
+  margin: 0;
+  font-size: var(--page-title-size, 24px);
+  line-height: 1.25;
+}
+.system-heading small,
+.system-stamp,
+.system-caption,
+.system-method p,
+.system-account footer,
+.system-services p {
+  font-size: var(--detail-size);
+  color: var(--muted);
+  line-height: 1.55;
+}
+.system-heading small {
+  gap: 4px;
+  margin-top: 2px;
+}
+.system-refresh {
+  margin-left: auto;
+}
+.system-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.system-summary-grid article {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--tint) 30%, var(--line));
+  border-radius: 20px;
+  padding: 14px;
+  background: linear-gradient(
+    125deg,
+    var(--surface-solid),
+    color-mix(in srgb, var(--tint) 18%, var(--surface-solid))
+  );
+}
+
+.system-summary-grid .system-hero {
+  --tint: #ffa15e;
+  grid-column: 1/-1;
+  min-height: 146px;
+  padding: 20px;
+}
+
+.system-summary-grid small {
+  font-size: 13px;
+  font-weight: 650;
+  gap: 6px;
+}
+.system-summary-grid small svg {
+  color: color-mix(in srgb, var(--tint) 66%, var(--ink));
+}
+.system-summary-grid strong {
+  display: block;
+  margin: 10px 0 4px;
+  font-size: clamp(18px, 5vw, 24px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.system-hero strong {
+  font-size: 36px;
+  max-width: 55%;
+}
+.system-hero strong span {
+  font-size: 16px;
+}
+.system-summary-grid p {
+  font-size: 12px;
+  margin: 0;
+  color: var(--ink);
+}
+.system-stamp {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 10px 2px 0;
+  font-size: 12px;
+}
+.system-screen h2 {
+  font-weight: 700;
+  font-size: var(--section-size);
+  margin: var(--space-6) 0 var(--space-3);
+}
+.system-screen h2 svg {
+  color: var(--orange);
+}
+.system-screen h2 span {
+  font-size: 13px;
+  background: var(--brand-soft);
+  border-radius: 99px;
+  padding: 2px 10px;
+}
+.system-services,
+.system-screen .card {
+  background: var(--surface-solid);
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  box-shadow: var(--shadow-sm);
+}
+.system-screen .card {
+  padding: var(--space-4);
+}
+.system-services:empty {
+  display: none;
+}
+.system-services details {
+  --accent: #6277df;
+  padding: 0 16px;
+}
+.system-services details + details {
+  border-top: 1px solid var(--line);
+}
+.system-services [data-provider="neon"] {
+  --accent: #159c86;
+}
+.system-services [data-provider="blob"] {
+  --accent: #ef7a30;
+}
+.system-services [data-status="unavailable"] {
+  --accent: var(--muted);
+}
+.system-screen summary {
+  cursor: pointer;
+  list-style: none;
+}
+.system-screen summary::-webkit-details-marker {
+  display: none;
+}
+.system-services summary {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: 8px;
+  padding-block: 14px;
+}
+.provider-symbol,
+.system-account-avatar {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface-solid));
+  color: color-mix(in srgb, var(--accent) 80%, var(--ink));
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+}
+.provider-label {
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.provider-label small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.system-services b {
+  font-size: 16px;
+}
+.service-chevron {
+  grid-column: 4;
+  color: var(--muted);
+}
+.system-screen details[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.provider-usage,
+.provider-track {
+  grid-column: 1/-1;
+}
+.provider-usage {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+.provider-usage strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.provider-track {
+  height: 7px;
+  background: var(--surface-3);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.provider-track i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+}
+.system-services p {
+  margin: 0;
+  padding-bottom: 14px;
+}
+.system-caption {
+  margin: -8px 0 12px;
+}
+.system-account-list {
+  margin-top: 12px;
+}
+.system-account-avatar {
+  --accent: #ef7a30;
+  border-radius: 50%;
+  flex: none;
+  font-weight: 700;
+}
+.system-account:nth-child(3n + 2) .system-account-avatar {
+  --accent: #159c86;
+}
+.system-account:nth-child(3n) .system-account-avatar {
+  --accent: #6277df;
+}
+.system-account dl > div {
+  border: none;
+  background: var(--surface-2);
+  padding: 10px;
+  border-radius: 12px;
+}
+.system-account dd {
+  font-size: 16px;
+}
+.system-account footer span {
+  color: var(--ink);
+}
+.system-screen .system-method {
+  margin-top: 16px;
+  padding-block: 4px;
+}
+.system-method summary {
+  min-height: 48px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.system-method summary svg:last-child {
+  margin-left: auto;
+}
+.system-error button {
+  min-height: 44px;
+}
+@media (min-width: 800px) {
+  .system-summary-grid {
+    grid-template-columns: 2fr 1fr 1fr;
+  }
+  .system-summary-grid .system-hero {
+    grid-column: auto;
+  }
+  .system-summary-grid article {
+    padding: 20px;
+  }
+  .system-services {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .system-services details + details {
+    border-top: none;
+    border-left: 1px solid var(--line);
+  }
+}
+@media (max-width: 360px) {
+  .system-summary-grid .system-hero::after {
+    background-size: auto 85%;
+  }
+  .system-summary-grid article {
+    padding: 12px;
+  }
+  .system-heading h1 {
+    font-size: 22px;
+  }
+}
+
+.system-services [data-high] .provider-track i {
+  background: #e65230;
+}
+.system-services [data-high] b {
+  color: #bd411e;
+}
+.dark .system-services [data-high] b {
+  color: #ff987c;
+}

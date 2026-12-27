@@ -1,6 +1,9 @@
 "use client";
+import { AnimalAvatar } from "./ui/animal-avatar";
+import { DeleteButton } from "@/src/components/ui/buttons";
+import { OnlineInput, OnlineButton } from "@/src/components/online-controls";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction, type ReactNode, type RefObject } from "react";
-import { ChevronDown, UserRound, Trash2, UserPlus, Plus } from "lucide-react";
+import { ChevronDown, UserRound, UserPlus, Plus } from "lucide-react";
 import { createPortal } from "react-dom";
 import { BottomSheet } from "./bottom-sheet";
 type Person = { id: string; display_name: string | null; email: string | null; avatar_url: string | null; role?: "owner" | "collaborator" };
@@ -23,21 +26,7 @@ type Props = {
 function PeopleSheet({ title, onClose, children, footer, payer = false }: { title: string; onClose: () => void; children: ReactNode; footer: ReactNode; payer?: boolean }) {
  const backdropRef = useRef<HTMLDivElement>(null);
  useEffect(() => {
-   const previous = document.activeElement as HTMLElement | null;
    const root = backdropRef.current;
-   root?.querySelector('[role="dialog"]')?.setAttribute("aria-label", title);
-   root?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
-   const keys = (event: KeyboardEvent) => {
-     if (document.querySelector(".confirm-backdrop")) return;
-     if (event.key === "Escape") {
-       event.preventDefault(); event.stopImmediatePropagation(); onClose(); return;
-     }
-     if (event.key !== "Tab" || !root) return;
-     const nodes = [...root.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), [tabindex="0"]')];
-     const first = nodes[0], last = nodes[nodes.length - 1];
-     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-   };
    const viewport = window.visualViewport;
    const resize = () => {
      if (!root) return;
@@ -47,12 +36,12 @@ function PeopleSheet({ title, onClose, children, footer, payer = false }: { titl
    resize();
    viewport?.addEventListener("resize", resize);
    viewport?.addEventListener("scroll", resize);
-   document.addEventListener("keydown", keys, true);
+
    return () => {
-     document.removeEventListener("keydown", keys, true);
+
      viewport?.removeEventListener("resize", resize);
      viewport?.removeEventListener("scroll", resize);
-     previous?.focus({ preventScroll: true });
+
    };
  }, [onClose, title]);
  return createPortal(
@@ -87,7 +76,7 @@ export function ExpensePeopleFields({ t, splitPickerRef, splitPickerOpen, setSpl
  const addPersonFooter = (
                   <div className="split-guest-add">
                     <UserPlus size={22} aria-hidden="true" />
-                    <input
+                    <OnlineInput
                       type="text"
                       maxLength={120}
                       value={guestName}
@@ -100,7 +89,7 @@ export function ExpensePeopleFields({ t, splitPickerRef, splitPickerOpen, setSpl
                       placeholder={t("เพิ่มชื่อ เช่น พ่อ แม่")}
                       aria-label={t("ชื่อผู้ร่วมทริป")}
                     />
-                    <button
+                    <OnlineButton
                       type="button"
                       onClick={() => void addPerson()}
                       disabled={!guestName.trim() || addingGuest}
@@ -108,7 +97,7 @@ export function ExpensePeopleFields({ t, splitPickerRef, splitPickerOpen, setSpl
                       aria-busy={addingGuest}
                     >
                       {addingGuest ? <span aria-hidden="true">…</span> : <Plus size={22} aria-hidden="true" />}
-                    </button>
+                    </OnlineButton>
                   </div>
  );
  return (
@@ -117,6 +106,7 @@ export function ExpensePeopleFields({ t, splitPickerRef, splitPickerOpen, setSpl
               <label>{t("หารค่าใช้จ่ายกับ")}</label>
               <button
                 type="button"
+                data-empty={!(splitMemberIds.length + splitGuestIds.length) || undefined}
                 className={`split-member-trigger ${splitPickerOpen ? "is-open" : ""}`}
                 onClick={() => { startSession(); setPayerOpen(false); setSplitPickerOpen((value) => !value); }}
                 aria-expanded={splitPickerOpen}
@@ -183,7 +173,7 @@ export function ExpensePeopleFields({ t, splitPickerRef, splitPickerOpen, setSpl
                               : undefined
                           }
                         >
-                          {!member.avatar_url && <UserRound size={22}/>}
+                          {!member.avatar_url && <AnimalAvatar id={member.id} />}
                         </span>
                         <span className="people-person-copy" title={label}>{label}</span>
                       </label>
@@ -207,20 +197,11 @@ export function ExpensePeopleFields({ t, splitPickerRef, splitPickerOpen, setSpl
                         />
                         <span className="split-checkmark" aria-hidden="true" />
                         <span className="split-member-avatar is-guest">
-                          <UserRound size={22} aria-hidden="true" />
+                          <AnimalAvatar id={guest.id} />
                         </span>
                         <span className="people-person-copy" title={guest.name}>{guest.name}{guest.participant_type === "member" && <small>{t("สมาชิกไม่มีอีเมล")}</small>}{newGuestIds.includes(guest.id) && <small className="people-new-tag">{t("เพิ่งเพิ่ม")}</small>}</span>
                       </label>
-                      {requestDeleteExpenseGuest && <button
-                        type="button"
-                        className="split-guest-delete"
-                        onClick={() => requestDeleteExpenseGuest(guest)}
-                        disabled={Boolean(deletingGuestId)}
-                        aria-label={`${t("ลบ")} ${guest.name}`}
-                        title={t("ลบคนนอกทริป")}
-                      >
-                        <Trash2 size={20} aria-hidden="true" />
-                      </button>}
+                      {requestDeleteExpenseGuest && <DeleteButton onlineOnly type="button" className="split-guest-delete" onClick={() => requestDeleteExpenseGuest(guest)} disabled={Boolean(deletingGuestId)} aria-label={`${t("ลบ")} ${guest.name}`} title={t("ลบคนนอกทริป")} />}
                     </div>
                   ))}
 
@@ -231,12 +212,12 @@ export function ExpensePeopleFields({ t, splitPickerRef, splitPickerOpen, setSpl
             <div className="field expense-payer-field split-member-field">
               <label htmlFor="expense-paid-by">{t("จ่ายโดย")}</label>
               <input type="hidden" name="paidBy" value={payerKey}/>
-              <button id="expense-paid-by" type="button" className={`split-member-trigger ${payerOpen ? "is-open" : ""}`} disabled={!people.length} aria-expanded={payerOpen} onClick={() => { startSession(); setSplitPickerOpen(false); setPayerOpen(open => !open); }}><span>{selectedPayers.length === people.length && people.length > 1 ? t("ทุกคน") : selectedPayers.length > 1 ? `${selectedPayers.length} คน` : selectedPayers[0]?.label || t("เลือกผู้จ่าย")}</span><ChevronDown size={16}/></button>
+              <button id="expense-paid-by" data-empty={!selectedPayers.length || undefined} type="button" className={`split-member-trigger ${payerOpen ? "is-open" : ""}`} disabled={!people.length} aria-expanded={payerOpen} onClick={() => { startSession(); setSplitPickerOpen(false); setPayerOpen(open => !open); }}><span>{selectedPayers.length === people.length && people.length > 1 ? t("ทุกคน") : selectedPayers.length > 1 ? `${selectedPayers.length} คน` : selectedPayers[0]?.label || t("เลือกผู้จ่าย")}</span><ChevronDown size={16}/></button>
               {payerOpen && <PeopleSheet title={t("จ่ายโดย")} onClose={closePayer} footer={addPersonFooter} payer>
                 <label className="split-all-option"><input type="checkbox" checked={people.length > 0 && payerKey.length === people.length} onChange={event => setPayerKey(event.target.checked ? people.map(person => person.key) : [])}/><span className="split-checkmark" aria-hidden="true"/><span>{t("ทุกคน")}</span></label>
                 {people.map(person => <div className="split-guest-option" key={person.key}>
-                  <label><input type="checkbox" name="expensePayerChoice" value={person.key} checked={payerKey.includes(person.key)} onChange={event => setPayerKey(current => event.target.checked ? [...new Set([...current, person.key])] : current.filter(key => key !== person.key))}/><span className="split-checkmark" aria-hidden="true"/><span className="split-member-avatar" style={person.avatar ? { backgroundImage: `url("${person.avatar}")` } : undefined}>{!person.avatar && <UserRound size={22}/>}</span><span className="people-person-copy" title={person.label}>{person.label}{person.offlineMember && <small>{t("สมาชิกไม่มีอีเมล")}</small>}{person.key.startsWith("guest:") && newGuestIds.includes(person.key.slice(6)) && <small className="people-new-tag">{t("เพิ่งเพิ่ม")}</small>}</span></label>
-                  {person.key.startsWith("guest:") && requestDeleteExpenseGuest && <button type="button" className="split-guest-delete" disabled={Boolean(deletingGuestId)} aria-label={`${t("ลบ")} ${person.label}`} onClick={() => { requestDeleteExpenseGuest({ id: person.key.slice(6), name: person.label }); }}><Trash2 size={20}/></button>}
+                  <label><input type="checkbox" name="expensePayerChoice" value={person.key} checked={payerKey.includes(person.key)} onChange={event => setPayerKey(current => event.target.checked ? [...new Set([...current, person.key])] : current.filter(key => key !== person.key))}/><span className="split-checkmark" aria-hidden="true"/><span className="split-member-avatar" style={person.avatar ? { backgroundImage: `url("${person.avatar}")` } : undefined}>{!person.avatar && <AnimalAvatar id={person.key} />}</span><span className="people-person-copy" title={person.label}>{person.label}{person.offlineMember && <small>{t("สมาชิกไม่มีอีเมล")}</small>}{person.key.startsWith("guest:") && newGuestIds.includes(person.key.slice(6)) && <small className="people-new-tag">{t("เพิ่งเพิ่ม")}</small>}</span></label>
+                  {person.key.startsWith("guest:") && requestDeleteExpenseGuest && <DeleteButton onlineOnly type="button" className="split-guest-delete" disabled={Boolean(deletingGuestId)} aria-label={`${t("ลบ")} ${person.label}`} onClick={() => { requestDeleteExpenseGuest({ id: person.key.slice(6), name: person.label }); }} />}
                 </div>)}
               </PeopleSheet>}
               <small>{t("ผู้ที่ออกเงินเต็มจำนวนให้ก่อน")}</small>

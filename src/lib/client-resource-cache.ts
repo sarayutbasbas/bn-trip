@@ -4,7 +4,6 @@ type Loader<T> = () => Promise<T>;
 
 const values = new Map<string, unknown>();
 const requests = new Map<string, Promise<unknown>>();
-const generations = new Map<string, number>();
 
 export const flightResourceKey = (tripId: string) => `trip:${tripId}:flights`;
 export const insuranceResourceKey = (tripId: string) =>
@@ -16,14 +15,18 @@ export const workspaceResourceKey = (tripId: string, tab: string) =>
 export const MASTER_CHECKLIST_RESOURCE_KEY = "account:master-checklist";
 
 export function peekClientResource<T>(key: string) {
-  return values.get(key) as T | undefined;
+  const value = values.get(key) as T | undefined;
+  if (value !== undefined) {
+    values.delete(key);
+    values.set(key, value);
+  }
+  return value;
 }
 
 export function invalidateClientResource(...keys: string[]) {
   for (const key of keys) {
     values.delete(key);
     requests.delete(key);
-    generations.set(key, (generations.get(key) || 0) + 1);
   }
 }
 
@@ -34,17 +37,23 @@ export function invalidateClientResourcesContaining(fragment: string) {
   );
 }
 
-export function loadClientResource<T>(key: string, loader: Loader<T>, force = false) {
+export function loadClientResource<T>(
+  key: string,
+  loader: Loader<T>,
+  force = false,
+) {
   if (!force) {
     const cached = peekClientResource<T>(key);
     if (cached !== undefined) return Promise.resolve(cached);
     const pending = requests.get(key) as Promise<T> | undefined;
     if (pending) return pending;
   }
-  const generation = generations.get(key) || 0;
   const request = loader()
     .then((result) => {
-      if ((generations.get(key) || 0) === generation) values.set(key, result);
+      if (requests.get(key) === request) {
+        values.set(key, result);
+        if (values.size > 48) values.delete(values.keys().next().value!);
+      }
       return result;
     })
     .finally(() => {

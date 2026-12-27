@@ -33,7 +33,7 @@ export function DocumentFilePicker({
   const [previewOpen,setPreviewOpen]=useState(false);
   useEffect(()=>()=>{if(objectUrl)URL.revokeObjectURL(objectUrl)},[objectUrl]);
   const url=(fileName ? objectUrl : "")||existingFile?.url;
-  const mimeType=(fileName ? selectedFile?.type : "")||existingFile?.mimeType||"";
+  const mimeType=(fileName ? selectedFile?.type : existingFile?.mimeType)||"";
   const displayName=fileName||existingFile?.name||"";
   return (
     <div className={`document-picker-with-preview ${url ? "has-file" : ""}`}>

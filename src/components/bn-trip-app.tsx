@@ -1,52 +1,55 @@
 "use client";
-import { filterDate, flightFilter } from "@/src/lib/trip-range-filter";
-import { tripAvatarOrder } from "@/src/lib/trip-avatar-order";
-import { ParticipantMode, TripCompanions, type ParticipantModeValue } from "./trip-companions";
-import { GUEST_REMOVAL_DESCRIPTION } from "./guest-removal";
-import { ParticipantAccess, ParticipantInviteActions } from "./participant-access";
-import { isValidInvitationEmail } from "@/src/lib/invitation-email";
+import { PlaceFilter } from "./place-filter";
+import { placeChoice } from "../lib/place-filter";
+import { AnimalAvatar } from "./ui/animal-avatar";
+import { singleLineName } from "./trip-name-input";
+import { TripGrouping, type GroupMode } from "./trip-grouping";
+import { MoneyInput } from "./ui/money-input";
+import { gestureAxis, longPressMs, onGestureInterrupted } from "@/src/lib/gestures";
+
+import { NativePicker } from "./ui/native-picker";
+import { CropEditor } from "./crop-editor";
+import { Brand,RefreshButton } from "./app-header";
+import { TripDirectoryControls,TripTypeFilter } from "./trip-directory-controls";
+import { Toast } from "./ui/toast";
+import { AddButton,AppButton,BackButton,ClearButton,CompactDeleteButton,EditButton } from "@/src/components/ui/buttons";
+import { TripSectionEmpty } from "./trip-section-empty";
+import { DecisionDialog } from "@/src/components/decision-dialog";
+import { useOfflineFilterReset,useOnline,OnlineAnchor,OnlineButton } from "@/src/components/online-controls";
+import { useReopenDraft } from "./editor-draft";
+import { filterDate,flightFilter } from "@/src/lib/trip-range-filter";
+import { MemberAvatars } from "./ui/member-avatars";
 import { tripDurationDays } from "@/src/lib/trip-duration";
-import { tripCovers, uploadTripCovers, type CoverDraft } from "@/src/lib/trip-covers";
-import { TripCoverArt, TripCoverCarousel } from "./trip-cover-gallery";
-import { prepareTripPlanDownload, saveTripPlanDownload } from "@/src/lib/trip-plan-download";
-import { useExpenseGuests, EXPENSE_GUESTS_CHANGED_EVENT } from "./use-expense-guests";
-import { ExpensePeopleFields } from "./expense-people-fields";
+import { tripCovers,type CoverDraft } from "@/src/lib/trip-covers";
+import { TripCoverArt,TripCoverCarousel } from "./trip-cover-gallery";
+import { prepareTripPlanDownload,saveTripPlanDownload } from "@/src/lib/trip-plan-download";
 import { safeBookingUrl } from "@/src/lib/booking-url";
 import { FetchSkeleton } from "@/src/components/fetch-skeleton";
 import { TimelineSkeleton } from "@/src/components/timeline-skeleton";
-import { CollaboratorsSkeleton } from "@/src/components/collaborators-skeleton";
 import { AutoLoadMore } from "@/src/components/auto-load-more";
 import { LoginScreen as RedesignedLoginScreen } from "@/src/components/login-screen";
 
-import { costSplitCount, isPersonalExpense, isSouvenirExpense, memberExpenseValue } from "@/src/lib/personal-expenses";
-import { ExpenseCategoryBar } from "./expense-category-bar";
-import { BudgetAllocationSheet } from "./budget-allocation-sheet";
-import { PersonalShoppingSummary } from "./personal-shopping-summary";
-import { isExpenseUnpaid, type ExpensePayment } from "@/src/lib/expense-payment";
-import { useBangkokDate } from "./use-bangkok-date";
-import { expenseShares, effectiveAllocation, type BudgetAllocation } from "@/src/lib/budget-allocation";
-import { expenseCategoryTone, expenseCategoryColor } from "@/src/lib/expense-category";
-import { hasSubmittedReview } from "@/src/lib/review-visibility";
+import { costSplitCount } from "@/src/lib/personal-expenses";
+import { type ExpensePayment } from "@/src/lib/expense-payment";
+import { type BudgetAllocation } from "@/src/lib/budget-allocation";
+import { prepareTripCover,rememberTimeline,timelinePosition } from "@/src/lib/timeline-position";
 import { type ExpensePayer } from "@/src/lib/expense-settlement";
-import { expenseSettlement } from "@/src/lib/expense-settlement";
 import {
-  createContext,
-  Fragment,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  startTransition,
-  type CSSProperties,
-  type ReactNode,
+memo,
+createContext,
+Fragment,
+useCallback,
+useContext,
+useEffect,
+useId,
+useLayoutEffect,
+useMemo,
+useRef,
+useState,
+startTransition,type ReactNode
 } from "react";
-import { createPortal, flushSync } from "react-dom";
-import { LiquiGlass } from "@liqui-design/glass";
-import Image, { type ImageLoaderProps } from "next/image";
+import { createPortal,flushSync } from "react-dom";
+import Image from "next/image";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -56,153 +59,64 @@ import { TripSectionHeading } from "@/src/components/trip-section-heading";
 import { TripSectionSkeleton } from "@/src/components/trip-section-skeleton";
 import { TripCountdownBadge } from "@/src/components/trip-countdown-badge";
 import { TripFavoriteButton } from "@/src/components/trip-favorite-button";
-import { ArrowDownUp, BookOpen } from "lucide-react";
+import { ArrowDownUp } from "lucide-react";
 import { TimelineExpenseTags } from "./timeline-expense-tags";
-import { TRIP_SORT_OPTIONS, normalizeTripSort } from "@/src/lib/trip-sort";
+import { TRIP_SORT_OPTIONS,normalizeTripSort } from "@/src/lib/trip-sort";
 import { tripDaysUntilLabel } from "@/src/lib/trip-countdown";
 import { tripWeekdayLabel } from "@/src/lib/trip-weekday";
-import { TripNoteField } from "@/src/components/trip-note-field";
-import { TripImportSettings } from "@/src/components/trip-import-settings";
 import { BadgeHighlightSkeleton } from "@/src/components/badge-skeleton";
-import { fetchTripDirectoryPage, fetchTripDirectoryWindow } from "@/src/lib/client-trip-pagination";
-import { TripMemberFilter } from "@/src/components/trip-member-filter";
-import { OfflineDocumentUsage } from "@/src/components/offline-document-usage";
-import { parseMemberFilter, type TripFilterMember } from "@/src/lib/trip-member-filter";
-import { ideaCountdown, ideaTargetDate } from "@/src/lib/trip-idea-display";
+import { fetchTripDirectoryPage,fetchTripDirectoryWindow } from "@/src/lib/client-trip-pagination";
+import { ideaCountdown,ideaTargetDate } from "@/src/lib/trip-idea-display";
 import type { TripIdea } from "@/src/lib/trip-ideas";
-import { TripSegmentedFilter, type TripFilterOption } from "@/src/components/trip-segmented-filter";
-import { DocumentFilePicker } from "@/src/components/document-file-picker";
+import { TripSegmentedFilter,type TripFilterOption } from "@/src/components/trip-segmented-filter";
 import {
-  AttachmentPreviewOverlay,
-  type AttachmentMediaPreview,
+AttachmentPreviewOverlay,
+type AttachmentMediaPreview,
 } from "@/src/components/attachment-preview-overlay";
-import { BlockingSaveOverlay, BottomSheet, useBlockingSubmit } from "@/src/components/bottom-sheet";
+import { BottomSheet } from "@/src/components/bottom-sheet";
 import { InvitationNotifications } from "@/src/components/invitation-notifications";
 import { HomeLoading } from "@/src/components/app-route-loading";
-import { TripNameInput } from "@/src/components/trip-name-input";
-import { useCardReorder } from "@/src/components/use-card-reorder";
-import { FormErrorDialog } from "@/src/components/form-error-dialog";
 import type {
-  CountryHighlight,
-  FavoriteAccommodation,
-  TravelAnalyticsCollection,
-  TravelAnalyticsPayload,
-  TravelAnalyticsScope,
+CountryHighlight,
+FavoriteAccommodation,
+TravelAnalyticsCollection
 } from "@/src/lib/trip-loaders";
 import {
-  clearOfflineDocuments,
-  clearPrivateOfflineData,
+clearOfflineDocuments,
+clearPrivateOfflineData,
 } from "@/src/components/pwa-runtime";
-import { useFormDirty } from "@/src/components/use-form-dirty";
 import {
-  clearCurrentAccount,
-  ACCOUNT_UPDATED_EVENT,
-  getCurrentAccount,
-  updateCurrentAccount,
+clearCurrentAccount,
+ACCOUNT_UPDATED_EVENT,
+getCurrentAccount
 } from "@/src/lib/client-account";
-import { ProfileAvatarEditor } from "./profile-avatar-editor";
-import { optimizedCanvasFile, prepareDocumentFile } from "@/src/lib/client-image-compression";
-import { uploadPrivateDocument } from "@/src/lib/client-blob-upload";
+import { optimizedCanvasFile } from "@/src/lib/client-image-compression";
 import { scrollPageToTopAfterOverlay } from "@/src/lib/client-scroll";
 import {
-  accommodationResourceKey,
-  invalidateClientResource,
-  invalidateClientResourcesContaining,
-  workspaceResourceKey,
+loadClientResource,
+peekClientResource,invalidateClientResource,
+invalidateClientResourcesContaining,
+workspaceResourceKey
 } from "@/src/lib/client-resource-cache";
 import {
-  TRIP_COUNTRIES,
-  countryByCode,
-  tripDestinationRows,
-  inferTripCountry,
-  isDomesticTrip,
+TRIP_COUNTRIES,
+countryByCode,
+tripDestinationRows,
+inferTripCountry,
+isDomesticTrip,
 } from "@/src/lib/countries";
 import {
-  badgesHrefForScope,
-  createCustomTripDestination,
-  TRIP_DESTINATION_OPTIONS,
-  type TravelBadgeCollection,
-  type TripDestinationOption,
-  type TripDestinationSelection,
+createCustomTripDestination,
+TRIP_DESTINATION_OPTIONS,
+type TravelBadgeCollection,
+type TripDestinationOption,
+type TripDestinationSelection
 } from "@/src/lib/travel-badges";
 import { bookingPlatformByValue } from "@/src/lib/booking-platforms";
 import { FlightPassengerInfoList } from "@/src/components/flight-passenger-info";
 import { AirlineLogo } from "@/src/components/airline-logo";
 import { flightDurationLabel } from "@/src/lib/flight-display";
-import {
-  AlertTriangle,
-  ArrowRight,
-  ArrowUp,
-  ArrowUpDown,
-  BedDouble,
-  Bell,
-  BusFront,
-  CalendarDays,
-  CarFront,
-  ChartNoAxesColumnIncreasing,
-  CheckCircle2,
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  ClipboardList,
-  Clapperboard,
-  Cloud,
-  CloudFog,
-  CloudLightning,
-  CloudRain,
-  CloudSnow,
-  CloudSun,
-  Clock,
-  Crown,
-  Download,
-  FolderOpen,
-  FileText,
-  Footprints,
-  Gem,
-  Globe2,
-  ImagePlus,
-  ImageIcon,
-  Images,
-  GripVertical,
-  Heart,
-  House,
-  LocateFixed,
-  LogOut,
-  Luggage,
-  Map as MapIcon,
-  MapPin,
-  Menu,
-  Minus,
-  Moon,
-  Navigation,
-  Pencil,
-  Plane,
-  Plus,
-  ReceiptText,
-  RefreshCw,
-  RotateCcw,
-  Search,
-  Settings2,
-  ShieldCheck,
-  Ship,
-  ShoppingBag,
-  Sparkles,
-  Star,
-  Sun,
-  Telescope,
-  Ticket,
-  TrainFront,
-  Trash2,
-  UserRound,
-  UserPlus,
-  Utensils,
-  WalletCards,
-  Wallet,
-  PiggyBank,
-  X,
-} from "lucide-react";
+import { AlertTriangle,ArrowRight,ArrowUpDown,BedDouble,BusFront,CalendarDays,CarFront,ChartNoAxesColumnIncreasing,CheckCircle2,ChevronDown,ChevronLeft,ClipboardList,Clapperboard,Cloud,CloudFog,CloudLightning,CloudRain,CloudSnow,CloudSun,Download,FileText,Footprints,Globe2,ImagePlus,ImageIcon,Images,Heart,House,LocateFixed,Luggage,Map as MapIcon,MapPin,Menu,Moon,Navigation,Pencil,Plane,Plus,RefreshCw,RotateCcw,Search,Settings2,ShieldCheck,Ship,Sparkles,Star,Sun,Telescope,TrainFront,UserRound,UserPlus,WalletCards,Wallet,PiggyBank } from "lucide-react";
 
 const TripWorkspace = dynamic(
   () =>
@@ -247,10 +161,11 @@ type Lang = "TH" | "EN";
 type TripStatus = "all" | "ongoing" | "upcoming" | "past" | "favorite";
 type TripType = "all" | "domestic" | "international";
 type TripFilters = {
+  directoryKey?: string;
   from?: string;
   to?: string;
   flights?: string;
-  member?: string;
+  place?: string;
   status: string;
   type: string;
   year: string;
@@ -275,23 +190,6 @@ type AccountProfile = {
   email: string;
   display_name: string;
   avatar_url: string | null;
-};
-type TripInvitation = {
-  id: string;
-  invitation_type: "trip" | "trip_idea";
-  trip_id: string | null;
-  trip_idea_id: string | null;
-  email: string;
-  created_at: string;
-  trip_name: string;
-  destination: string;
-  cover_image_url: string | null;
-  outbound_departure_at: string | null;
-  return_departure_at: string | null;
-  total_days: number | null;
-  owner_name: string;
-  owner_email: string;
-  owner_avatar_url: string | null;
 };
 type TripMember = {
   id: string;
@@ -556,6 +454,7 @@ type Modal =
       item?: Itinerary;
       costIndex?: number;
       defaultDay?: number;
+      quickCategory?: string;
       returnToExpenseList?: () => void;
     }
   | { type: "collaborators"; trip: Trip }
@@ -582,72 +481,6 @@ export type TripCreationPreset = {
   outboundTime: string;
 };
 const EMPTY_ITINERARIES: Itinerary[] = [];
-const coverPlaceholderCache = new Map<string, string>();
-function authenticatedCoverLoader({ src, width, quality }: ImageLoaderProps) {
-  const separator = src.includes("?") ? "&" : "?";
-  return `${src}${separator}w=${width}&q=${quality || 76}`;
-}
-function TripCoverImage({
-  src,
-  alt,
-  sizes,
-  priority = false,
-  className = "",
-}: {
-  src: string;
-  alt: string;
-  sizes: string;
-  priority?: boolean;
-  className?: string;
-}) {
-  const privateUpload = src.startsWith("/api/uploads/");
-  const cachedPlaceholder = coverPlaceholderCache.get(src);
-  const rememberPlaceholder = (image: HTMLImageElement) => {
-    if (coverPlaceholderCache.has(src) || !image.naturalWidth) return;
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = 32;
-      canvas.height = 18;
-      canvas
-        .getContext("2d")
-        ?.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const placeholder = canvas.toDataURL("image/jpeg", 0.58);
-      if (coverPlaceholderCache.size >= 64) {
-        const oldest = coverPlaceholderCache.keys().next().value;
-        if (oldest) coverPlaceholderCache.delete(oldest);
-      }
-      coverPlaceholderCache.set(src, placeholder);
-    } catch {
-      // A cover can still render normally if a browser blocks canvas access.
-    }
-  };
-  return (
-    <Image
-      key={src}
-      loader={privateUpload ? authenticatedCoverLoader : undefined}
-      src={src}
-      alt={alt}
-      fill
-      sizes={sizes}
-      quality={76}
-      priority={priority}
-      loading={!priority && cachedPlaceholder ? "eager" : undefined}
-      decoding={cachedPlaceholder ? "sync" : "async"}
-      className={className}
-      draggable={false}
-      style={
-        cachedPlaceholder
-          ? {
-              backgroundImage: `url("${cachedPlaceholder}")`,
-              backgroundPosition: "center",
-              backgroundSize: "cover",
-            }
-          : undefined
-      }
-      onLoad={(event) => rememberPlaceholder(event.currentTarget)}
-    />
-  );
-}
 const CURRENCY_OPTIONS = [
   { value: "THB", label: "บาท (THB)" },
   { value: "CNY", label: "หยวน (CNY)" },
@@ -753,6 +586,8 @@ const EN_TEXT: Record<string, string> = {
   ไม่ระบุเวลา: "No time",
   ยังไม่ได้ระบุสถานที่: "Location not specified",
   ยังไม่ได้ระบุที่อยู่: "Address not specified",
+  เลือกจุดเริ่มต้น: "Choose a starting point",
+  นำทางไปยัง: "Directions to",
   นำทางจากจุดก่อนหน้า: "Directions from previous stop",
   นำทางจากที่อยู่ปัจจุบัน: "Directions from current location",
   เส้นทางไปจุดถัดไป: "Route to next stop",
@@ -1025,7 +860,6 @@ Object.assign(EN_TEXT, {
   ไม่พบทริปที่ตรงกับตัวกรอง: "No trips match these filters",
   ลองเปลี่ยนคำค้นหาหรือตัวกรอง: "Try changing the search or filters",
   สร้างทริป: "Create trip",
-  สมุดแพลน: "Plan book",
   "เข้าสู่ระบบด้วย Google Account ของคุณ": "Sign in with your Google Account",
   "ทุกบัญชี Google สามารถเริ่มสร้างทริปได้":
     "Any Google Account can start creating trips",
@@ -1405,7 +1239,8 @@ function forgetTripFromDashboardCache(tripId: string) {
   }
   tripReviewSummaryCache.delete(tripId);
 }
-let tripInvitationsCache: TripInvitation[] | null = null;
+
+let nearbyReadAt = 0;
 let nearbyFlightsCache: {
   flights: NearbyFlight[];
   syncConfigured: boolean;
@@ -1464,7 +1299,24 @@ async function fetchFreshDashboardSnapshot(): Promise<DashboardSnapshot> {
   };
   return snapshot;
 }
+// Only retain a few recently opened trips. IndexedDB remains authoritative.
 const itineraryCache = new Map<string, Itinerary[]>();
+function cacheItinerary(id: string, rows: Itinerary[]) {
+  itineraryCache.delete(id);
+  itineraryCache.set(id, rows);
+  while (itineraryCache.size > 4)
+    itineraryCache.delete(itineraryCache.keys().next().value!);
+}
+function reuseStops(old: Itinerary[], rows: Itinerary[]) {
+  if (old === rows || !old.length) return rows;
+  const previous = new Map(old.map(row => [row.id, row]));
+  const next = rows.map(row => {
+    const existing = previous.get(row.id);
+    return existing && (existing === row || JSON.stringify(existing) === JSON.stringify(row))
+      ? existing : row;
+  });
+  return next.length === old.length && next.every((row,i) => row === old[i]) ? old : next;
+}
 const COUNTRY_FLAG_ASSET_CODES = new Set(TRIP_COUNTRIES.map(country => country.code));
 
 export function CountryFlagImage({
@@ -1590,7 +1442,8 @@ export function CountryPicker({
             setActiveIndex(0);
             if (query === selectedLabel) {
               setQuery("");
-              window.setTimeout(() => event.currentTarget.select(), 0);
+              const input = event.currentTarget;
+              window.setTimeout(() => input.select(), 0);
             }
           }}
           onBlur={() => {
@@ -1641,8 +1494,7 @@ export function CountryPicker({
               aria-selected={country.code === selected.code}
               className={index === activeIndex ? "is-active" : ""}
               key={country.code}
-              onPointerDown={(event) => event.preventDefault()}
-              onMouseEnter={() => setActiveIndex(index)}
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => selectCountry(country.code)}
             >
               <CountryFlagImage code={country.code} label="" />
@@ -1664,24 +1516,6 @@ export function TripDestinationLines({ trip }: { trip: Parameters<typeof tripDes
   return <span className="trip-country-lines">{tripDestinationRows(trip).map(row => <span className="trip-country-line" key={row.code}><span className="trip-country-flag"><CountryFlagImage code={row.code} label={countryByCode(row.code)?.nameTh || row.code}/></span><span className="trip-country-line-label">{row.label}</span></span>)}</span>;
 }
 
-function Brand() {
-  return (
-    <Link className="brand" href="/" aria-label="RouteRao · หน้าแรก">
-      <Image
-        src="/routerao-logo-transparent-512.png"
-        alt="RouteRao"
-        width={48}
-        height={48}
-        priority
-        unoptimized
-      />
-      <div>
-        RouteRao<small>travel smarter together</small>
-      </div>
-    </Link>
-  );
-}
-
 function AccountAvatar({
   profile,
   size = "medium",
@@ -1690,7 +1524,7 @@ function AccountAvatar({
   size?: "small" | "medium" | "large";
 }) {
   const label = (profile?.display_name || profile?.email || "RouteRao").trim();
-  const initial = label.charAt(0).toUpperCase();
+
   return (
     <span
       className={`account-avatar account-avatar-${size}`}
@@ -1704,7 +1538,7 @@ function AccountAvatar({
             : undefined
         }
       >
-        {!profile?.avatar_url && initial}
+        {!profile?.avatar_url && <AnimalAvatar id={profile?.id || label} />}
       </span>
     </span>
   );
@@ -1728,33 +1562,7 @@ function SharedTripAvatars({
   const t = useT();
   const members: TripMember[] = [...accountMembers, ...companions.map(person => ({ id: `guest:${person.id}`, display_name: person.name, email: null, avatar_url: null, role: "collaborator" as const }))];
   if (!members.length) return null;
-  const { visible, hidden } = tripAvatarOrder(members, limit);
-  const avatar = (member: TripMember) => {
-    const label = (member.display_name || member.email || "?").trim();
-    return (
-      <span
-        key={member.id}
-        data-person-kind={member.role === "owner" ? "owner" : member.id.startsWith("guest:") ? "guest" : "email"}
-        className={`shared-trip-avatar ${member.role === "owner" ? "shared-trip-avatar-owner" : "shared-trip-avatar-collaborator"}`}
-        title={label}
-        style={
-          member.avatar_url
-            ? { backgroundImage: `url("${member.avatar_url}")` }
-            : undefined
-        }
-      >
-        {!member.avatar_url && (member.id.startsWith("guest:") ? <UserRound size={18}/> : label.charAt(0).toUpperCase())}
-      </span>
-    );
-  };
-  const content = (
-    <>
-      {hidden > 0 && (
-        <span className="shared-trip-avatar shared-trip-more">+{hidden}</span>
-      )}
-      {visible.map(avatar)}
-    </>
-  );
+  const content = <MemberAvatars members={members} limit={limit}/>;
   const label =
     actionLabel ||
     (members.length > 1
@@ -1762,7 +1570,7 @@ function SharedTripAvatars({
       : t("เจ้าของทริป"));
   if (onClick) {
     return (
-      <button
+      <OnlineButton
         type="button"
         className={`shared-trip-avatars shared-trip-avatars-${variant} is-interactive`}
         onClick={onClick}
@@ -1770,7 +1578,7 @@ function SharedTripAvatars({
         title={label}
       >
         {content}
-      </button>
+      </OnlineButton>
     );
   }
   return (
@@ -1809,7 +1617,7 @@ function TripRatingBadge({
   );
   if (onClick) {
     return (
-      <button
+      <OnlineButton
         type="button"
         className={`trip-rating-badge trip-rating-badge-${variant} is-interactive`}
         onClick={onClick}
@@ -1817,7 +1625,7 @@ function TripRatingBadge({
         title={label}
       >
         {content}
-      </button>
+      </OnlineButton>
     );
   }
   return (
@@ -1849,7 +1657,7 @@ function CollaboratorAvatar({ item }: { item: Collaborator }) {
           : undefined
       }
     >
-      {!item.avatar_url && label.charAt(0).toUpperCase()}
+      {!item.avatar_url && <AnimalAvatar id={item.user_id || item.id} />}
     </span>
   );
 }
@@ -1887,7 +1695,6 @@ function CardBrandLogo({
 const ExpenseTripMembersContext = createContext<TripMember[]>([]);
 function CashPaymentIcon({ className = "" }: { className?: string }) {
   const members = useContext(ExpenseTripMembersContext);
-  const orderedMembers = ownerLastTripMembers(members);
   if (className.includes("expense-cash-mark") && members.length)
     return (
       <span
@@ -1897,49 +1704,11 @@ function CashPaymentIcon({ className = "" }: { className?: string }) {
           .filter(Boolean)
           .join(", ")}
       >
-        {orderedMembers.map((member) => {
-          const label = (member.display_name || member.email || "?").trim();
-          return (
-            <span
-              key={member.id}
-              className="expense-cash-avatar"
-              title={label}
-              style={
-                member.avatar_url
-                  ? { backgroundImage: `url("${member.avatar_url}")` }
-                  : undefined
-              }
-            >
-              {!member.avatar_url && label.charAt(0).toUpperCase()}
-            </span>
-          );
-        })}
+        <MemberAvatars members={members}/>
       </span>
     );
   return (
     <span className={`cash-payment-icon ${className}`} aria-hidden="true" />
-  );
-}
-function PaymentOwnerAvatar({
-  card,
-  className = "",
-}: {
-  card: PaymentCard;
-  className?: string;
-}) {
-  const label = (card.owner_name || card.owner_email || "?").trim();
-  return (
-    <span
-      className={`payment-owner-avatar ${className}`}
-      title={label}
-      style={
-        card.owner_avatar_url
-          ? { backgroundImage: `url("${card.owner_avatar_url}")` }
-          : undefined
-      }
-    >
-      {!card.owner_avatar_url && label.charAt(0).toUpperCase()}
-    </span>
   );
 }
 function cardPaymentLabel(card: PaymentCard) {
@@ -1984,19 +1753,7 @@ export function EmptyState({
   icon?: typeof Navigation;
 }) {
   const t = useT();
-  return (
-    <article className="card empty-state">
-      <span className="empty-icon">
-        <Icon size={25} />
-      </span>
-      <h3>{t(title)}</h3>
-      <p>{t(description)}</p>
-      <button className="primary-btn" onClick={onClick}>
-        <Plus size={16} />
-        {t(action)}
-      </button>
-    </article>
-  );
+  return <TripSectionEmpty icon={<Icon size={25} />} title={t(title)} description={t(description)} action={t(action)} onClick={onClick} />;
 }
 
 function TimelineDocumentThumbnail({
@@ -2065,45 +1822,6 @@ function PendingTimelineDocumentThumbnail({
   );
 }
 
-function TimelineDocumentBadges({
-  tripId,
-  documents,
-}: {
-  tripId: string;
-  documents?: TimelineDocument[];
-}) {
-  const [preview, setPreview] = useState<AttachmentMediaPreview | null>(null);
-  if (!documents?.length) return null;
-  return (
-    <>
-      <div className="timeline-document-badges">
-        {documents.map((item) => (
-          <button
-            type="button"
-            className="timeline-document-badge"
-            key={item.id}
-            title={item.title}
-            onClick={(event) => {
-              event.stopPropagation();
-              setPreview({
-                url: `/api/trips/${tripId}/documents/${item.id}/file`,
-                title: item.title,
-                mimeType: item.mime_type,
-              });
-            }}
-          >
-            <FileText size={11} aria-hidden="true" />
-            <span>{item.title}</span>
-          </button>
-        ))}
-      </div>
-      {preview ? (
-        <AttachmentPreviewOverlay preview={preview} onClose={() => setPreview(null)} />
-      ) : null}
-    </>
-  );
-}
-
 function localDate(value: string | null | undefined, fallback = "") {
   return value ? value.slice(0, 10) : fallback.slice(0, 10);
 }
@@ -2164,14 +1882,6 @@ function tripHeaderRangeLabel(trip: Trip) {
     ? `${label(trip.outbound_departure_at)} - ${label(trip.return_departure_at)} (${tripDurationDays(trip)} days)`
     : `${label(trip.outbound_departure_at)} - ${label(trip.return_departure_at)} (${tripDurationDays(trip)} วัน)`;
 }
-function moneyFormat(value: string | number) {
-  const clean = String(value ?? "")
-    .replace(/,/g, "")
-    .replace(/[^\d.]/g, "");
-  if (!clean) return "";
-  const [whole, decimal] = clean.split(".");
-  return `${Number(whole || 0).toLocaleString("en-US")}${decimal !== undefined ? `.` + decimal.slice(0, 2) : ""}`;
-}
 function bahtFormat(value: number | string) {
   return Number(value || 0).toLocaleString("en-US", {
     minimumFractionDigits: 2,
@@ -2202,26 +1912,6 @@ function costSplitLabel(cost: CostItem, fallback = 1) {
   if (count <= 1) return "";
   return `หาร ${count} คน · ฿${bahtFormat(Number(cost.value || 0) / count)}/คน`;
 }
-function MoneyInput({
-  name,
-  defaultValue,
-  required = false,
-}: {
-  name: string;
-  defaultValue?: string | number;
-  required?: boolean;
-}) {
-  const [value, setValue] = useState(() => moneyFormat(defaultValue ?? ""));
-  return (
-    <input
-      name={name}
-      inputMode="decimal"
-      value={value}
-      required={required}
-      onChange={(e) => setValue(moneyFormat(e.target.value))}
-    />
-  );
-}
 function NativeDateTimeInput({
   name,
   type,
@@ -2246,27 +1936,8 @@ function NativeDateTimeInput({
   const [internalValue, setInternalValue] = useState(defaultValue);
   const value = controlledValue ?? internalValue;
   const locale = activeLang === "EN" ? "en-GB" : "th-TH-u-ca-gregory";
-  const display =
-    type === "date" && value
-      ? new Date(`${value}T00:00:00`).toLocaleDateString(locale, {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        })
-      : value ||
-        (type === "date"
-          ? activeLang === "EN"
-            ? "Choose date"
-            : "เลือกวันที่"
-          : activeLang === "EN"
-            ? "Choose time"
-            : "เลือกเวลา");
-  const Icon = type === "date" ? CalendarDays : Clock;
   return (
-    <label className={`native-picker-control ${disabled ? "disabled" : ""}`}>
-      <span className="native-picker-value">{display}</span>
-      <Icon size={18} aria-hidden="true" />
-      <input
+      <NativePicker
         aria-label={label}
         lang={locale}
         name={name}
@@ -2280,12 +1951,12 @@ function NativeDateTimeInput({
           onValueChange?.(event.target.value);
         }}
       />
-    </label>
   );
 }
+const clockFormats = new Map<string, Intl.DateTimeFormat>();
 function zonedClock(now: Date, timezone = "Asia/Bangkok") {
   try {
-    const parts = new Intl.DateTimeFormat("en-CA", {
+    const format = clockFormats.get(timezone) ?? new Intl.DateTimeFormat("en-CA", {
       timeZone: timezone,
       year: "numeric",
       month: "2-digit",
@@ -2293,7 +1964,9 @@ function zonedClock(now: Date, timezone = "Asia/Bangkok") {
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",
-    }).formatToParts(now);
+    });
+    clockFormats.set(timezone, format);
+    const parts = format.formatToParts(now);
     const get = (type: string) =>
       parts.find((part) => part.type === type)?.value || "00";
     return {
@@ -2421,7 +2094,7 @@ function withoutFirstTransport(items: Itinerary[]) {
 function useMinuteClock() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const update = () => setNow(new Date());
+    const update = () => { if (!document.hidden) setNow(new Date()); };
     const timer = window.setInterval(update, 60000);
     window.addEventListener("focus", update);
     document.addEventListener("visibilitychange", update);
@@ -2459,40 +2132,20 @@ function TripCardFlights({ trip }: { trip: Trip }) {
     (flight) => flight.airline_code && flight.flight_number,
   );
   if (!flightSummaries.length) return null;
-  const flightTypeCounts = flightSummaries.reduce((counts, flight) => {
-    counts.set(flight.journey_type, (counts.get(flight.journey_type) || 0) + 1);
-    return counts;
-  }, new Map<string, number>());
-  const flightTypeIndexes = new Map<string, number>();
-  const flightLabels = flightSummaries.map((flight) => {
-    const index = flightTypeIndexes.get(flight.journey_type) || 0;
-    flightTypeIndexes.set(flight.journey_type, index + 1);
-    const baseLabel = flight.journey_type === "outbound"
-      ? "ไป"
-      : flight.journey_type === "return"
-        ? "กลับ"
-        : "ระหว่างทริป";
-    return {
-      key: `${flight.journey_type}-${flight.segment_order}-${flight.airline_code}-${flight.flight_number}`,
-      label: (flightTypeCounts.get(flight.journey_type) || 0) > 1
-        ? `${baseLabel}${index + 1}`
-        : baseLabel,
-      number: `${flight.airline_code}${flight.flight_number}`,
-      direction: flight.journey_type === "return" ? "return" : "outbound",
-      column: flight.journey_type === "outbound" ? "1" : flight.journey_type === "return" ? "2" : "1 / -1",
-      row: index + 1 + (flight.journey_type !== "outbound" && flight.journey_type !== "return" ? Math.max(flightTypeCounts.get("outbound") || 0, flightTypeCounts.get("return") || 0) : 0),
-    };
-  });
   return (
     <div className="trip-card-flights">
-      {flightLabels.map((flight) => (
-        <span className="trip-card-flight" key={flight.key} aria-label={`${t(flight.label)} ${flight.number}`} style={{ gridColumn: flight.column, gridRow: flight.row }}>
-          <i aria-hidden="true">
-            <Plane className={`trip-card-flight-plane is-${flight.direction}`} size={12} />
-          </i>
-          <span>{t(flight.label)} {flight.number}</span>
-        </span>
-      ))}
+      {(["outbound", "internal", "return"] as const).map(direction => {
+        const numbers = flightSummaries
+          .filter(f => f.journey_type === direction)
+          .sort((a, b) => a.segment_order - b.segment_order)
+          .map(f => f.airline_code + f.flight_number);
+        if (!numbers.length) return null;
+        const label = {outbound:"ขาไป", internal:"ระหว่างทริป", return:"ขากลับ"}[direction];
+        return <span className="trip-card-flight" key={direction}>
+          <i aria-hidden><Plane className={`trip-card-flight-plane is-${direction}`} size={13}/></i>
+          <span>{t(label)} : {numbers.join(" → ")}</span>
+        </span>;
+      })}
     </div>
   );
 }
@@ -2525,6 +2178,7 @@ function TripCard({
       : t(tripDaysUntilLabel(temporal.daysUntil));
   return (
     <article
+      data-trip-card={trip.id}
       className={`trip-card ${past ? "past" : ""} ${trip.members?.length ? "has-shared-members" : ""}`}
     >
       <button
@@ -2553,7 +2207,7 @@ function TripCard({
         />
       </div>
       <div className="trip-body">
-        <h3>{trip.name}</h3>
+        <h3>{singleLineName(trip.name)}</h3>
         <p><TripDestinationLines trip={trip}/></p>
         <TripCardFacts trip={trip} />
         {trip.note?.trim() && <div className="home-trip-note">{trip.note.trim()}</div>}
@@ -2597,167 +2251,12 @@ function HomeTripIdeaCard({
         <SharedTripAvatars members={idea.members} companions={idea.companions} limit={3} actionLabel="ผู้ร่วมวางแผน" />
       </div>
       <div className="trip-body">
-        <h3>{idea.name}</h3>
+        <h3>{singleLineName(idea.name)}</h3>
         <p className="home-idea-destination"><TripDestinationLines trip={idea}/></p>
         {targetDate && <div className="trip-card-facts"><span><CalendarDays size={11} />คาดการณ์ช่วง {targetDate}</span></div>}
         {idea.note?.trim() && <div className="home-trip-note">{idea.note.trim()}</div>}
       </div>
     </article>
-  );
-}
-
-function TripInvitations({
-  revision,
-  onChanged,
-  notify,
-  confirmAction,
-}: {
-  revision: number;
-  onChanged: () => void;
-  notify: (message: string) => void;
-  confirmAction: (confirmation: Confirmation) => void;
-}) {
-  const t = useT();
-  const [items, setItems] = useState<TripInvitation[]>(
-    () => tripInvitationsCache || [],
-  );
-  const [busyId, setBusyId] = useState<string | null>(null);
-  useEffect(() => {
-    if (revision === 0 && tripInvitationsCache !== null) return;
-    let active = true;
-    fetch("/api/invitations")
-      .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error);
-        if (active) {
-          const rows = Array.isArray(data) ? data : [];
-          tripInvitationsCache = rows;
-          setItems(rows);
-        }
-      })
-      .catch(() => {
-        if (active) setItems([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [revision]);
-  async function accept(invitation: TripInvitation) {
-    setBusyId(invitation.id);
-    try {
-      const response = await fetch(`/api/invitations/${invitation.id}`, {
-        method: "PATCH",
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
-      setItems((current) => {
-        const next = current.filter((item) => item.id !== invitation.id);
-        tripInvitationsCache = next;
-        return next;
-      });
-      notify("ตอบรับคำเชิญแล้ว");
-      onChanged();
-    } finally {
-      setBusyId(null);
-    }
-  }
-  async function decline(invitation: TripInvitation) {
-    const response = await fetch(`/api/invitations/${invitation.id}`, {
-      method: "DELETE",
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error);
-    setItems((current) => {
-      const next = current.filter((item) => item.id !== invitation.id);
-      tripInvitationsCache = next;
-      return next;
-    });
-    notify("ปฏิเสธคำเชิญแล้ว");
-  }
-  function askDecline(invitation: TripInvitation) {
-    confirmAction({
-      title: `ปฏิเสธคำเชิญ “${invitation.trip_name}”?`,
-      description:
-        invitation.invitation_type === "trip_idea"
-          ? "คำเชิญนี้จะถูกลบออก และทริปที่เล็งไว้จะไม่ถูกเพิ่มในรายการของคุณ"
-          : "คำเชิญนี้จะถูกลบออก และทริปจะไม่ถูกเพิ่มในรายการของคุณ",
-      confirmLabel: "ปฏิเสธ",
-      busyLabel: "กำลังปฏิเสธ…",
-      onConfirm: () => decline(invitation),
-    });
-  }
-  if (!items.length) return null;
-  return (
-    <section className="trip-invitations">
-      <div className="section-head">
-        <div>
-          <span className="section-kicker">TRIP INVITATIONS</span>
-          <h2>{t("คำเชิญเข้าร่วมทริป")}</h2>
-          <p>
-            {items.length} {t("รายการ")}
-          </p>
-        </div>
-      </div>
-      <div className="trip-invitation-list">
-        {items.map((invitation) => {
-          const owner: AccountProfile = {
-            id: `owner-${invitation.id}`,
-            email: invitation.owner_email,
-            display_name: invitation.owner_name || invitation.owner_email,
-            avatar_url: invitation.owner_avatar_url,
-          };
-          return (
-            <article className="trip-invitation-card" key={invitation.id}>
-              <div className="trip-invitation-cover">
-                <TripCoverImage
-                  src={invitation.cover_image_url || DEFAULT_TRIP_COVER}
-                  alt={`รูปปก ${invitation.trip_name}`}
-                  sizes="74px"
-                  className="trip-invitation-cover-image"
-                />
-              </div>
-              <div className="trip-invitation-copy">
-                <h3>{invitation.trip_name}</h3>
-                <p>
-                  <MapPin size={11} />
-                  {invitation.destination}
-                </p>
-                <small>
-                  <AccountAvatar profile={owner} size="small" />
-                  <span>
-                    <b>{owner.display_name}</b>
-                    {invitation.invitation_type === "trip_idea"
-                      ? "เชิญคุณร่วมวางแผนทริปที่เล็งไว้"
-                      : t("เชิญคุณเข้าร่วมทริป")}
-                  </span>
-                </small>
-              </div>
-              <div className="trip-invitation-actions">
-                <button
-                  type="button"
-                  className="invitation-accept"
-                  onClick={() => void accept(invitation)}
-                  disabled={busyId !== null}
-                >
-                  <CheckCircle2 size={15} />
-                  {t(busyId === invitation.id ? "กำลังยอมรับ…" : "ยอมรับ")}
-                </button>
-                <button
-                  type="button"
-                  className="invitation-decline"
-                  onClick={() => askDecline(invitation)}
-                  disabled={busyId !== null}
-                  aria-label={t("ปฏิเสธ")}
-                  title={t("ปฏิเสธ")}
-                >
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-    </section>
   );
 }
 
@@ -2832,7 +2331,7 @@ function FlightSnapshotCard({
             <span className={`flight-status status-${flight.status.toLowerCase().replace(/\s/g, "-")}`}>{isActive ? t("กำลังบิน") : flight.status || "scheduled"}</span>
             <b>{isActive ? t("กำลังเดินทาง") : hasEnded ? t("เดินทางแล้ว") : hours < 24 ? t(`อีก ${hours} ชม.`) : t(tripDaysUntilLabel(Math.ceil(hours / 24)))}</b>
           </div>
-          {onSync && !hasEnded && <button type="button" className={`icon-btn nearby-flight-sync ${syncing ? "is-syncing" : ""}`} disabled={syncDisabled} onClick={(event) => { event.stopPropagation(); onSync(flight); }} aria-label={t("อัปเดตข้อมูลเที่ยวบินทันที")}><RefreshCw size={15} /></button>}
+          {onSync && !hasEnded && <AppButton onlineOnly variant="toolbar" type="button" className={`nearby-flight-sync ${syncing ? "is-syncing" : ""}`} disabled={syncDisabled} onClick={(event) => { event.stopPropagation(); onSync(flight); }} aria-label={t("อัปเดตข้อมูลเที่ยวบินทันที")}><RefreshCw size={15} /></AppButton>}
         </div>
       </div>
       <div className="flight-route-compact">
@@ -2909,29 +2408,51 @@ function NearbyFlights({
       setFlights(nextFlights);
       setSyncConfigured(nextSyncConfigured);
     };
-    const shouldRefreshNow = revision > 0 || nearbyFlightsCache === null;
-    if (shouldRefreshNow) {
-      void fetch("/api/flights/nearby", { cache: "no-store" })
-        .then((response) => response.json())
-        .then(apply)
-        .catch(() => {});
-    }
-    const refreshStale = () => {
-      void fetch("/api/flights/nearby", { method: "POST", cache: "no-store" })
-        .then((response) => response.json())
-        .then(apply)
-        .catch(() => {});
+    let request: AbortController | undefined;
+    let lastRead = revision ? 0 : nearbyReadAt;
+    const refresh = async () => {
+      if (!active || document.hidden || request || Date.now() - lastRead < 60000) return;
+      request = new AbortController();
+      const signal = request.signal;
+      try {
+        const read = await fetch("/api/flights/nearby", { cache: "no-store", signal });
+        if (!read.ok || !active) return;
+        const body = await read.json();
+        if (signal.aborted) return;
+        apply(body);
+        lastRead = nearbyReadAt = Date.now();
+        // The server also checks the sync interval. Avoid a second flight
+        // query entirely when the account has nothing due for an update.
+        if (!navigator.onLine || document.hidden || !body.syncConfigured ||
+          !body.flights?.some((flight: NearbyFlight) => {
+            const hours = Date.parse(flight.latest_departure_at || flight.scheduled_departure_at) - Date.now() <= 43200000 ? 2 : 12;
+            return !flight.last_synced_at || Date.now() - Date.parse(flight.last_synced_at) >= hours * 3600000;
+          })) return;
+        const fresh = await fetch("/api/flights/nearby", { method: "POST", cache: "no-store", signal });
+        if (fresh.ok && !signal.aborted) apply(await fresh.json());
+      } catch {
+        // Keep the last usable flight status when interrupted or offline.
+      } finally {
+        if (request?.signal === signal) request = undefined;
+      }
     };
-    if (shouldRefreshNow) refreshStale();
-    const timer = window.setInterval(refreshStale, 2 * 60 * 60 * 1000);
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") refreshStale();
+    const first = window.setTimeout(refresh, revision ? 0 : 650);
+    const timer = window.setInterval(refresh, 2 * 60 * 60 * 1000);
+    const visibility = () => {
+      if (document.hidden) {
+        request?.abort();
+        request = undefined;
+      } else void refresh();
     };
-    document.addEventListener("visibilitychange", onVisibilityChange);
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("online", visibility);
     return () => {
       active = false;
+      request?.abort();
+      window.clearTimeout(first);
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("online", visibility);
     };
   }, [revision]);
   async function syncFlight(flight: NearbyFlight) {
@@ -3013,7 +2534,6 @@ function TravelBadgeProgressCard({
           </strong>
           <em>{t("ออกเดินทางต่อไป เก็บให้ครบทุกที่เลย!")}</em>
         </span>
-        <Image src="/badge-progress-mountains-v2.png" alt="" width={2043} height={770} className="dashboard-badge-art" aria-hidden="true" />
       </button>
     </section>
   );
@@ -3081,6 +2601,7 @@ function Dashboard({
       else if (status.past) grouped.past.push(trip);
       else grouped.upcoming.push(trip);
     }
+    grouped.upcoming.sort((a,b)=>a.start_date.localeCompare(b.start_date));
     return grouped;
   }, [now, trips]);
   const cards = (
@@ -3123,7 +2644,7 @@ function Dashboard({
   const unlockedBadges = counts.badges_unlocked ?? 0;
   const totalBadges = counts.badges_total ?? 0;
   const plannedIdeas = tripIdeas.filter((idea) => idea.kind === "planned");
-  const previewIdeas = plannedIdeas.slice(0, 6);
+  const previewIdeas = plannedIdeas.slice(0, 2);
   const heading = (
     kicker: string,
     title: string,
@@ -3144,7 +2665,7 @@ function Dashboard({
         </div>
         {description && <p>{t(description)}</p>}
       </div>
-      {count > 0 && status === "past" && (
+      {count > 0 && (status === "past" || count > 4) && (
         <button className="section-view-all" onClick={() => viewAll(status)}>
           {t("ดูทั้งหมด")}
           <ArrowRight size={14} />
@@ -3195,10 +2716,6 @@ function Dashboard({
           <Telescope size={19} />
           <strong>{t("ทริปที่เล็งไว้")}</strong>
         </button>
-        <button type="button" onClick={() => router.push("/plan-book")}>
-          <BookOpen size={19} />
-          <strong>{t("สมุดแพลน")}</strong>
-        </button>
       </section>
 
       <section className="dashboard-shortcuts" aria-label={t("ทางลัดเพิ่มเติม")}>
@@ -3247,7 +2764,7 @@ function Dashboard({
             "upcoming",
           )}
           {upcomingForGrid.length ? (
-            cards(upcomingForGrid, false, false, "upcoming")
+            cards(upcomingForGrid.slice(0,4), false, false, "upcoming")
           ) : (
             <EmptyState
               title="หน้ากระดาษนี้ยังว่าง"
@@ -3387,7 +2904,7 @@ function PastCountryHighlights({ items }: { items: CountryHighlight[] }) {
     <section className="country-highlights" aria-label={t("ประเทศที่เคยไป")}>
       <div className="country-highlights-head">
         <div>
-          <span className="section-kicker">TRAVEL MEMORIES</span>
+
           <div className="section-title-row">
             <h2><MapIcon size={18} />{t("ประเทศที่เคยไป")}</h2>
             <span className="section-trip-count">{items.length} {lang === "EN" ? (items.length === 1 ? "country" : "countries") : "ประเทศ"}</span>
@@ -3409,14 +2926,11 @@ function PastCountryHighlights({ items }: { items: CountryHighlight[] }) {
                   `/trips?status=past&q=${encodeURIComponent(country.nameTh)}`,
                 )
               }
-              title={`${name} · ${item.averageRating.toFixed(1)}`}
+              title={name}
               aria-label={`${t("ดูทริปทั้งหมดใน")} ${name}`}
             >
               <div className="country-highlight-flag" role="img" aria-label={name}>
                 <CountryFlagImage code={country.code} label="" />
-                {item.reviewCount > 0 && (
-                  <b><Star size={9} fill="currentColor" />{item.averageRating.toFixed(1)}</b>
-                )}
               </div>
               <strong>{name}</strong>
               <small>{t(`${item.trips} ทริป`)}</small>
@@ -3428,256 +2942,7 @@ function PastCountryHighlights({ items }: { items: CountryHighlight[] }) {
   );
 }
 
-function AnalyticsYearTrend({
-  years,
-  money,
-  tripLabel,
-}: {
-  years: TravelAnalyticsPayload["years"];
-  money: (value: number) => string;
-  tripLabel: string;
-}) {
-  const t = useT();
-  const chartId = useId();
-  const chartRef = useRef<HTMLDivElement>(null);
-  const [barLayout, setBarLayout] = useState({ slots: 6, gap: 16 });
-  useEffect(() => {
-    const chart = chartRef.current;
-    if (!chart) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const width = entry.contentRect.width;
-      if (width <= 0) return;
-      // Pack 28px bars with a ~16px gap, leaving 30% of the next bar visible.
-      const slots = Math.max(1, Math.floor((width - 8.4) / 44));
-      const gap = (width - (slots + 0.3) * 28) / slots;
-      setBarLayout(previous => previous.slots === slots && previous.gap === gap ? previous : { slots, gap });
-    });
-    observer.observe(chart);
-    return () => observer.disconnect();
-  }, []);
-  useEffect(() => {
-    const closePopover = (event: Event) => {
-      if (event.target instanceof Element && event.target.closest(".analytics-year-popover")) return;
-      chartRef.current?.querySelectorAll<HTMLElement>(".analytics-year-popover:popover-open").forEach(popover => popover.hidePopover());
-    };
-    window.addEventListener("scroll", closePopover, { passive: true, capture: true });
-    window.addEventListener("resize", closePopover);
-    return () => {
-      window.removeEventListener("scroll", closePopover, true);
-      window.removeEventListener("resize", closePopover);
-    };
-  }, []);
-  const chronological = [...years].sort((a, b) => a.year - b.year);
-  const yearDataKey = chronological.map(point => `${point.year}:${point.trips}:${point.destinations}`).join("|");
-  useLayoutEffect(() => {
-    const bars = chartRef.current?.querySelector<HTMLDivElement>(".analytics-year-bars");
-    if (bars) bars.scrollLeft = bars.scrollWidth - bars.clientWidth;
-  }, [yearDataKey, barLayout.gap, barLayout.slots]);
-  const maxTrips = Math.max(1, ...chronological.map((item) => item.trips));
-  return (
-    <div ref={chartRef} className="analytics-year-chart">
-      <div className={`analytics-year-bars${chronological.length > barLayout.slots ? " has-scroll-peek" : ""}`} style={{ "--year-bar-gap": `${barLayout.gap}px` } as CSSProperties} tabIndex={chronological.length > barLayout.slots ? 0 : undefined} aria-label={t("การเดินทางในแต่ละปี")}>
-        {chronological.map((point) => (
-          <div className="analytics-year-column" key={point.year}>
-            <button type="button" className="analytics-year-bar" popoverTarget={`${chartId}-${point.year}`} aria-label={`${point.year}: ${point.trips} ${tripLabel}, ${point.destinations} ${t("จุดหมาย")}`} onClick={event => {
-              event.preventDefault();
-              const popover = document.getElementById(`${chartId}-${point.year}`);
-              if (!popover) return;
-              if (popover.matches(":popover-open")) { popover.hidePopover(); return; }
-              popover.showPopover();
-              const anchor = (event.currentTarget.querySelector(".analytics-year-bar-fill") || event.currentTarget).getBoundingClientRect();
-              const box = popover.getBoundingClientRect();
-              const left = Math.max(12, Math.min(window.innerWidth - box.width - 12, anchor.left + anchor.width / 2 - box.width / 2));
-              const above = anchor.top - box.height - 10;
-              const top = Math.max(12, Math.min(window.innerHeight - box.height - 12, above >= 12 ? above : anchor.bottom + 10));
-              popover.style.left = `${left}px`;
-              popover.style.top = `${top}px`;
-              popover.dataset.side = above >= 12 ? "above" : "below";
-              popover.style.setProperty("--popover-arrow-x", `${Math.max(18, Math.min(box.width - 18, anchor.left + anchor.width / 2 - left))}px`);
-            }}>
-              <span className="analytics-year-bar-fill" style={{ height: `${Math.max(4, point.trips / maxTrips * 100)}%` }}><b>{point.trips}</b></span>
-              <strong>{point.year}</strong>
-            </button>
-            <div id={`${chartId}-${point.year}`} popover="auto" className="analytics-year-popover">
-              <button type="button" popoverTarget={`${chartId}-${point.year}`} popoverTargetAction="hide" aria-label={t("ปิด")}><X size={18} /></button>
-              <div className="analytics-year-popover-content">
-              <h3><CalendarDays size={18} />{point.year}</h3>
-              <p className="is-mint"><i><MapPin size={17} /></i><span>{t("จุดหมายที่ไป")}</span><b>{point.destinations} {t("ที่")}</b></p>
-              <p className="is-blue"><i><Luggage size={17} /></i><span>{t("การเดินทาง")}</span><b>{point.trips} {tripLabel}</b></p>
-              <p className="is-orange"><i><WalletCards size={17} /></i><span>{t("ค่าใช้จ่ายรวม")}</span><b>{money(point.totalExpense)}</b></p>
-              <small>{t("นับจุดหมายไม่ซ้ำภายในปี จากเมืองหรือจังหวัดของทริป")}</small>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function TravelAnalyticsDashboard({
-  datasets,
-  badges,
-  refreshRequestRef,
-  notify,
-  createTrip,
-}: {
-  datasets: TravelAnalyticsCollection;
-  badges: TravelBadgeCollection;
-  refreshRequestRef: { current: (() => Promise<void>) | null };
-  notify: (message: string) => void;
-  createTrip: () => void;
-}) {
-  const t = useT();
-  const lang = useContext(LanguageContext);
-  const [analytics, setAnalytics] = useState(datasets);
-  const router = useRouter();
-  const [scope, setScope] = useState<TravelAnalyticsScope>("all");
-  const [refreshing, setRefreshing] = useState(false);
-  const data = analytics[scope];
-  const refreshAnalytics = useCallback(async () => {
-    if (refreshing) return;
-    setRefreshing(true);
-    try {
-      const response = await fetch("/api/analytics", { cache: "no-store" });
-      const body = await response.json();
-      if (!response.ok) {
-        throw new Error(body.error || "รีเฟรชไม่สำเร็จ กรุณาลองอีกครั้ง");
-      }
-      setAnalytics(body as TravelAnalyticsCollection);
-      notify(t("อัปเดตสถิติล่าสุดแล้ว"));
-    } catch (error) {
-      notify(t(
-        error instanceof Error
-          ? error.message
-          : "รีเฟรชไม่สำเร็จ กรุณาลองอีกครั้ง",
-      ));
-    } finally {
-      setRefreshing(false);
-    }
-  }, [notify, refreshing, t]);
-  useEffect(() => {
-    refreshRequestRef.current = refreshAnalytics;
-    return () => {
-      if (refreshRequestRef.current === refreshAnalytics) refreshRequestRef.current = null;
-    };
-  }, [refreshAnalytics, refreshRequestRef]);
-  const money = (value: number) => `฿${bahtFormat(value)}`;
-  const rankedCountries = data.countries.filter(item => item.countryCode !== "TH");
-  const maxCountryTrips = Math.max(
-    1,
-    ...rankedCountries.map((item) => item.trips),
-  );
-  const maxDestinationTrips = Math.max(
-    1,
-    ...data.destinations.map((item) => item.trips),
-  );
-  const flightInsights = data.flights;
-  const ranking = scope === "domestic" ? data.destinations.slice(0, 10) : rankedCountries;
-  const topAirline = flightInsights.airlines[0];
-  const topPeriod = flightInsights.periods.filter(period => period.flights > 0).sort((a, b) => b.flights - a.flights)[0];
-  const topRoute = flightInsights.routes[0];
-  const topMonth = [...flightInsights.months].sort((a,b) => b.flights-a.flights || a.month-b.month)[0];
-  const topCabin = [...flightInsights.cabins].sort((a,b) => b.flights-a.flights)[0];
-  const peakYear = [...data.years].sort((a,b) => b.trips-a.trips || b.year-a.year)[0];
-  const firstTravelYear = [...data.years].sort((a, b) => a.year - b.year)[0];
-  const favoriteDestination = [...data.destinations].sort((a, b) => b.trips - a.trips || a.nameTh.localeCompare(b.nameTh, "th"))[0];
-  const monthLabel = topMonth ? new Intl.DateTimeFormat(lang === "EN" ? "en" : "th", {month:"long"}).format(new Date(2020, topMonth.month-1, 1)) : t("ยังไม่มีข้อมูล");
-  const moreInsights = [
-    {label:"เดือนที่บินบ่อย",value:monthLabel,detail:topMonth ? `${topMonth.flights} ${t("เที่ยว")}` : "—",Icon:CalendarDays,tone:"orange"},
-    {label:"ชั้นโดยสารที่ใช้บ่อย",value:topCabin?.name || t("ยังไม่มีข้อมูล"),detail:topCabin ? `${topCabin.flights} ${t("เที่ยว")}` : "—",Icon:Luggage,tone:"blue"},
-    {label:"เวลาบินเฉลี่ย",value:flightInsights.totals.averageDurationHours > 0 ? `${flightInsights.totals.averageDurationHours.toFixed(1)} ${lang === "EN" ? "hrs" : "ชม."}` : "—",detail:lang === "EN" ? "Per flight segment" : "ต่อช่วงบินที่มีข้อมูล",Icon:Clock,tone:"mint"},
-    {label:"ปีที่เที่ยวมากที่สุด",value:peakYear ? String(peakYear.year) : "—",detail:peakYear ? `${peakYear.trips} ${t("ทริป")}` : "—",Icon:CalendarDays,tone:"orange"},
-    {label:"ทริปเฉลี่ยต่อปี",value:data.years.length ? (data.totals.trips/data.years.length).toFixed(1) : "—",detail:lang === "EN" ? "Across active travel years" : "เฉพาะปีที่มีทริป",Icon:ChartNoAxesColumnIncreasing,tone:"blue"},
-    {label:"ช็อปปิ้งเฉลี่ยต่อทริป",value:money(data.totals.averageShoppingExpense),detail:lang === "EN" ? "Your share" : "เฉพาะส่วนของเรา",Icon:WalletCards,tone:"mint"},
-    {label:"ค่าเที่ยวเฉลี่ยต่อทริป",value:money(data.totals.averageTravelExpense),detail:lang === "EN" ? "Your share, excluding shopping" : "ส่วนของเรา ไม่รวมช็อปปิ้ง",Icon:MapPin,tone:"orange"},
-    {label:"เมืองที่กลับไปบ่อย",value:favoriteDestination ? (lang === "EN" ? favoriteDestination.nameEn : favoriteDestination.nameTh) : "—",detail:favoriteDestination ? `${favoriteDestination.trips} ${t("ทริป")}` : t("ยังไม่มีข้อมูล"),Icon:MapPin,tone:"blue"},
-    {label:"ปีแรกที่มีทริป",value:firstTravelYear ? String(firstTravelYear.year) : "—",detail:lang === "EN" ? "From your recorded trips" : "จากทริปที่บันทึกไว้",Icon:CalendarDays,tone:"mint"},
-    {label:"สายการบินที่เคยใช้",value:String(flightInsights.airlines.filter(airline => airline.name !== "ไม่ระบุ").length),detail:lang === "EN" ? "Distinct recorded airlines" : "สายการบินไม่ซ้ำกัน",Icon:Plane,tone:"orange"},
-    {label:"เส้นทางบินที่เคยไป",value:String(flightInsights.routes.length),detail:lang === "EN" ? "Distinct recorded routes" : "เส้นทางที่บันทึก ไม่ซ้ำกัน",Icon:Navigation,tone:"blue"},
-    {label:"ทริปที่มีเที่ยวบิน",value:data.totals.trips ? `${Math.round(flightInsights.totals.trips / data.totals.trips * 100)}%` : "—",detail:`${flightInsights.totals.trips} / ${data.totals.trips} ${t("ทริป")}`,Icon:Luggage,tone:"mint"},
-    {label:"สัดส่วนช็อปปิ้ง",value:data.totals.expense > 0 ? `${Math.round(data.totals.shoppingExpense / data.totals.expense * 100)}%` : "—",detail:lang === "EN" ? "Of your recorded spending" : "จากค่าใช้จ่ายส่วนของเรา",Icon:WalletCards,tone:"orange"},
-  ];
-  const locationCount = scope === "domestic" ? data.totals.destinations : data.totals.countries;
-  const scopeOptions: TripFilterOption<TravelAnalyticsScope>[] = [
-    { value: "all", label: t("ทั้งหมด"), Icon: Luggage, count: analytics.all.totals.trips, tone: "all" },
-    { value: "domestic", label: t("ภายในประเทศ"), Icon: MapPin, count: analytics.domestic.totals.trips, tone: "domestic" },
-    { value: "international", label: t("ต่างประเทศ"), Icon: Globe2, count: analytics.international.totals.trips, tone: "international" },
-  ];
-  const scopeFilter = <TripSegmentedFilter value={scope} options={scopeOptions} onChange={setScope} ariaLabel={t("กรองสถิติการเดินทาง")} tripLabel={t("ทริป")} className="analytics-type-options" />;
-  const badgeSection = <TravelBadgesPage collection={badges} embedded highlightScope={scope} progressCard={<TravelBadgeProgressCard unlocked={badges.badges.filter(badge => badge.unlocked).length} total={badges.badges.length} onClick={() => router.push(badgesHrefForScope(scope))} />} />;
-  const analyticsHero = <PageIntro
-    title={t("ความทรงจำของเรา")}
-    titleIcon={<NavIcon name="stats" filled width={22} height={22} aria-hidden="true" />}
-    subtitle={t("เก็บทุกการเดินทาง ให้เป็นเรื่องราวที่สวยงามเสมอ")}
-  />;
-
-  if (refreshing) return <div className="screen analytics-screen analytics-redesign">{analyticsHero}{scopeFilter}<FetchSkeleton rows={5} label={t("กำลังอัปเดต…")} /></div>;
-
-  if (!data.totals.trips)
-    return (
-      <div className="screen analytics-screen analytics-redesign">
-        {analyticsHero}
-        {scopeFilter}
-        <EmptyState
-          icon={ChartNoAxesColumnIncreasing}
-          title="ยังไม่มีทริปที่ผ่านมาให้สรุป"
-          description="เมื่อทริปจบแล้ว สถิติจะปรากฏที่หน้านี้โดยอัตโนมัติ"
-          action="สร้างทริป"
-          onClick={createTrip}
-        />
-      </div>
-    );
-
-  return (
-    <div className="screen analytics-screen analytics-redesign">
-      {analyticsHero}
-
-      {scopeFilter}
-      {badgeSection}
-
-      <section className="analytics-memory-kpis" aria-label={t("สถิติการเดินทาง")}>
-        <article className="is-orange"><i><Luggage size={24} /></i><div><strong>{data.totals.trips}</strong><b>{t("ทริปทั้งหมด")}</b></div></article>
-        <article className="is-mint"><i><Globe2 size={24} /></i><div><strong>{locationCount}</strong><b>{t(scope === "domestic" ? "จังหวัดที่เคยไป" : "ประเทศที่เคยไป")}</b></div></article>
-        <article className="is-pink"><i><MapPin size={24} /></i><div><strong>{data.totals.destinations}</strong><b>{lang === "EN" ? "Destinations" : "จุดหมาย"}</b></div></article>
-        <article className="is-blue"><i><WalletCards size={24} /></i><div><strong title={money(data.totals.averageExpense)}>{money(data.totals.averageExpense)}</strong><b title={t("ค่าใช้จ่ายเฉลี่ยต่อทริป")}>{lang === "EN" ? "Avg. / trip" : "เฉลี่ยต่อทริป"}</b></div></article>
-      </section>
-
-      <div className="analytics-memory-grid">
-        <section className="analytics-ranking-card">
-          <div className="analytics-memory-section-head"><h2><ChartNoAxesColumnIncreasing size={18} />{scope === "domestic" ? (lang === "EN" ? "Top 10 most visited provinces" : "10 อันดับจังหวัดที่ไปบ่อยที่สุด") : t("ประเทศที่เราไปบ่อยที่สุด")}</h2></div>
-          <div className="analytics-ranking-list">
-            {!ranking.length && <p className="page-sub">{t("ยังไม่มีข้อมูล")}</p>}
-            {ranking.map((item, index) => {
-              const domestic = "nameTh" in item;
-              const label = domestic ? (lang === "EN" ? item.nameEn : item.nameTh) : item.country;
-              const count = item.trips;
-              const maximum = domestic ? maxDestinationTrips : maxCountryTrips;
-              return <div key={domestic ? item.id : item.country}><b>{index + 1}</b><i>{domestic ? <MapPin size={15} /> : countryByCode(item.countryCode) ? <CountryFlagImage code={item.countryCode} label={label} /> : "🌍"}</i><span><strong>{label}</strong><em><u style={{ width: `${count / maximum * 100}%` }} /></em></span><small>{count} {t("ทริป")}</small></div>;
-            })}
-          </div>
-        </section>
-
-        <section className="analytics-year-card">
-          <div className="analytics-memory-section-head"><h2><ArrowUp size={18} />{t("การเดินทางในแต่ละปี")}</h2></div>
-          <AnalyticsYearTrend key={scope} years={data.years} money={money} tripLabel={t("ทริป")} />
-          <div className="analytics-year-summary"><span><i><Plane size={18} /></i><b>{flightInsights.totals.segments}</b><small>{t("ช่วงบินทั้งหมด")}</small></span><span><i><CalendarDays size={18} /></i><b>{data.years.length}</b><small>{t("ปีที่มีทริป")}</small></span></div>
-        </section>
-      </div>
-
-      <section className="analytics-insights">
-        <div className="analytics-memory-section-head"><h2><Sun size={18} />{t("อินไซต์การเดินทางของเรา")}</h2></div>
-        <div>
-          <article className="is-orange"><i><Plane size={20} /></i><span><small>{t("สายการบินที่ใช้บ่อย")}</small><strong>{topAirline?.name || t("ยังไม่มีข้อมูล")}</strong><em>{topAirline ? `${topAirline.flights} ${t("เที่ยว")}` : "—"}</em></span></article>
-          <article className="is-blue"><i><Moon size={20} /></i><span><small>{t("ช่วงเวลาที่บินบ่อย")}</small><strong>{topPeriod ? t(topPeriod.label) : t("ยังไม่มีข้อมูล")}</strong><em>{topPeriod ? `${topPeriod.flights} ${t("เที่ยว")}` : "—"}</em></span></article>
-          <article className="is-mint"><i><Navigation size={20} /></i><span><small>{t("เส้นทางที่บินบ่อย")}</small><strong>{topRoute?.route || t("ยังไม่มีข้อมูล")}</strong><em>{topRoute ? `${topRoute.flights} ${t("เที่ยว")}` : "—"}</em></span></article>
-          {moreInsights.map(({label,value,detail,Icon,tone}) => <article className={`is-${tone}`} key={label}><i><Icon size={20} /></i><span><small title={t(label)}>{t(label)}</small><strong title={value}>{value}</strong><em title={detail}>{detail}</em></span></article>)}
-        </div>
-      </section>
-    </div>
-  );
-}
-
+const TravelAnalyticsDashboard = dynamic(() => import("./trip-analytics").then(m => m.TravelAnalyticsDashboard), { loading: () => <div className="route-progress" role="progressbar" aria-label="กำลังเปิด" /> });
 function CompactTripCard({
   trip,
   now,
@@ -3713,6 +2978,7 @@ function CompactTripCard({
       : t(tripDaysUntilLabel(temporal.daysUntil));
   return (
     <article
+      data-trip-card={trip.id}
       id={`trip-card-${trip.id}`}
       className={`compact-trip-card ${ongoing ? "is-ongoing" : past ? "is-past" : "is-upcoming"} ${trip.members?.length ? "has-shared-members" : ""}`}
     >
@@ -3737,7 +3003,7 @@ function CompactTripCard({
         {past && <TripRatingBadge trip={trip} variant="compact" />}
       </div>
       <div className="compact-trip-body">
-        <h3>{trip.name}</h3>
+        <h3>{singleLineName(trip.name)}</h3>
         <p><TripDestinationLines trip={trip}/></p>
         <TripCardFacts trip={trip} />
         <TripCardFlights trip={trip} />
@@ -3776,7 +3042,7 @@ function TripsDirectory({
 }: {
   initialFilters: TripFilters;
   notify: (message: string) => void;
-  initialData?: { items: Trip[]; total: number; years: number[]; filterMembers?: TripFilterMember[]; hasMore: boolean; statusCounts?: Record<TripStatus,number> };
+  initialData?: { items: Trip[]; total: number; years: number[]; hasMore: boolean; statusCounts?: Record<TripStatus,number> };
   revision: number;
   selectTrip: (trip: Trip, origin: string) => void;
   manageCollaborators: (trip: Trip) => void;
@@ -3793,6 +3059,7 @@ function TripsDirectory({
     ["domestic", "international"].includes(value)
       ? (value as TripType)
       : "all";
+  const [groupBy, setGroupBy] = useState<GroupMode>("kind");
   const [status, setStatus] = useState<TripStatus>(() =>
     validStatus(initialFilters.status),
   );
@@ -3801,14 +3068,19 @@ function TripsDirectory({
   );
   const [dateFrom, setDateFrom] = useState(() => filterDate(initialFilters.from));
   const [dateTo, setDateTo] = useState(() => filterDate(initialFilters.to));
-  const [selectedMembers, setSelectedMembers] = useState(() => parseMemberFilter(initialFilters.member || ""));
-  const [draftMembers, setDraftMembers] = useState(selectedMembers);
+  const [selectedPlace, setSelectedPlace] = useState(initialFilters.place || "");
+  const [draftPlace, setDraftPlace] = useState(selectedPlace);
   const [flights, setFlights] = useState(() => flightFilter(initialFilters.flights));
   const [draftFlights, setDraftFlights] = useState(flights);
-  const [filterMembers, setFilterMembers] = useState<TripFilterMember[]>(initialData?.filterMembers || []);
   const [queryText, setQueryText] = useState(initialFilters.q || "");
   const [sort, setSort] = useState(() => normalizeTripSort(initialFilters.sort));
+  const [filtersOpen,setFiltersOpen]=useState(false);
   const [sortOpen, setSortOpen] = useState(false);
+  useOfflineFilterReset(() => {
+    setFiltersOpen(false); setSortOpen(false);
+    setGroupBy("kind"); setStatus("all"); setTripType("all"); setDateFrom(""); setDateTo("");
+    setSelectedPlace(""); setFlights("all"); setQueryText(""); setSort("latest");
+  });
   const [items, setItems] = useState<Trip[]>(() =>
     applyCachedTripReviewSummaries(initialData?.items || []),
   );
@@ -3816,7 +3088,6 @@ function TripsDirectory({
   const [favoriteBusyId,setFavoriteBusyId]=useState<string|null>(null);
   const [favoriteError,setFavoriteError]=useState("");
   const [hasMore, setHasMore] = useState(Boolean(initialData?.hasMore));
-  const [filtersOpen,setFiltersOpen]=useState(false);
   const [draftTripType,setDraftTripType]=useState<TripType>(()=>validType(initialFilters.type));
   const [draftFrom, setDraftFrom] = useState(dateFrom);
   const [draftTo, setDraftTo] = useState(dateTo);
@@ -3824,24 +3095,22 @@ function TripsDirectory({
   const [loading, setLoading] = useState(!initialData);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState("");
-  const filterKey = JSON.stringify([status, tripType, dateFrom, dateTo, selectedMembers, flights, queryText.trim(), sort]);
+  const filterKey = JSON.stringify([status, tripType, dateFrom, dateTo, selectedPlace, flights, queryText.trim(), sort]);
   const [loadedFilterKey, setLoadedFilterKey] = useState(filterKey);
   const [directoryError, setDirectoryError] = useState("");
   const previousQueryRef = useRef(queryText);
   const directoryLoading = loading || filterKey !== loadedFilterKey;
   const [refreshToken, setRefreshToken] = useState(0);
   const [now] = useState(() => Date.now());
-  const skipInitialFetch = useRef(Boolean(initialData));
   const hasContentRef = useRef(Boolean(initialData));
   const visibleTripCountRef = useRef(Math.max(20, initialData?.items.length || Math.min(200, Number(initialFilters.loaded) || 20)));
-  const activeFiltersRef = useRef(JSON.stringify([status, tripType, dateFrom, dateTo, selectedMembers, flights, queryText.trim(), sort]));
+  const activeFiltersRef = useRef(JSON.stringify([status, tripType, dateFrom, dateTo, selectedPlace, flights, queryText.trim(), sort]));
   const directoryRequestRef = useRef(0);
   const refreshingDirectoryRef = useRef(false);
   const loadMoreControllerRef = useRef<AbortController | null>(null);
   useEffect(() => () => loadMoreControllerRef.current?.abort(), []);
   const lastRestoreRefreshRef = useRef(0);
   const restoredFocusRef = useRef(false);
-  useEffect(()=>{if(!filtersOpen&&!sortOpen)return;const root=document.documentElement;root.classList.add("confirm-open");return()=>root.classList.remove("confirm-open")},[filtersOpen,sortOpen]);
   const focusTripId = /^[0-9a-f-]{36}$/i.test(initialFilters.focus)
     ? initialFilters.focus
     : "";
@@ -3886,9 +3155,14 @@ function TripsDirectory({
     if (loading || restoredFocusRef.current || !focusTripId) return;
     const target = document.getElementById(`trip-card-${focusTripId}`);
     if (!target) return;
-    restoredFocusRef.current = true;
-    const timer = window.setTimeout(() => {
-      target.scrollIntoView({ block: "center", behavior: "auto" });
+    // TabStack restores the exact scroll offset before paint. Only recover
+    // focus by scrolling if the card is no longer in the viewport.
+    const frame = requestAnimationFrame(() => {
+      if (!target.isConnected || location.pathname !== "/trips") return;
+      restoredFocusRef.current = true;
+      const bounds = target.getBoundingClientRect();
+      if (bounds.bottom <= 0 || bounds.top >= window.innerHeight)
+        target.scrollIntoView({ block: "center", behavior: "instant" });
       target
         .querySelector<HTMLElement>(".compact-trip-link")
         ?.focus({ preventScroll: true });
@@ -3900,21 +3174,17 @@ function TripsDirectory({
         "",
         `${url.pathname}${url.search}`,
       );
-    }, 80);
-    return () => window.clearTimeout(timer);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [focusTripId, items, loading]);
   useEffect(() => {
-    if (skipInitialFetch.current) {
-      skipInitialFetch.current = false;
-      return;
-    }
     const controller = new AbortController();
     const requestId = ++directoryRequestRef.current;
     loadMoreControllerRef.current?.abort();
     loadMoreControllerRef.current = null;
     setLoadingMore(false);
     setLoadMoreError("");
-    const filterKey = JSON.stringify([status, tripType, dateFrom, dateTo, selectedMembers, flights, queryText.trim(), sort]);
+    const filterKey = JSON.stringify([status, tripType, dateFrom, dateTo, selectedPlace, flights, queryText.trim(), sort]);
     if (activeFiltersRef.current !== filterKey) {
       visibleTripCountRef.current = 20;
       activeFiltersRef.current = filterKey;
@@ -3924,7 +3194,7 @@ function TripsDirectory({
     previousQueryRef.current = queryText;
     const timer = window.setTimeout(
       async () => {
-        setLoading(true);
+        setLoading(!hasContentRef.current);
         setDirectoryError("");
         const params = new URLSearchParams({
           mode: "list",
@@ -3936,7 +3206,7 @@ function TripsDirectory({
         });
         if (dateFrom) params.set("from", dateFrom);
         if (dateTo) params.set("to", dateTo);
-        if (selectedMembers.length) params.set("member", selectedMembers.join(","));
+        if (selectedPlace.length) params.set("place", selectedPlace);
         if (flights !== "all") params.set("flights", flights);
         if (queryText.trim()) params.set("q", queryText.trim());
         const visibleParams = new URLSearchParams(params);
@@ -3950,7 +3220,11 @@ function TripsDirectory({
         // navigation for the same filters and wait for both responses.
         try {
           if (window.location.pathname === "/trips") {
-            window.history.replaceState(window.history.state, "", visibleParams.size ? `/trips?${visibleParams}` : "/trips");
+            if (navigator.onLine && initialFilters.directoryKey) {
+              try { sessionStorage.setItem(initialFilters.directoryKey, visibleParams.toString()); } catch {}
+            }
+            const nextUrl=visibleParams.size ? `/trips?${visibleParams}` : "/trips";
+            if(location.pathname+location.search!==nextUrl)window.history.replaceState(window.history.state, "", nextUrl);
           }
           const data = await fetchTripDirectoryWindow<Trip>(params, visibleTripCountRef.current, controller.signal);
           if (controller.signal.aborted || requestId !== directoryRequestRef.current) return;
@@ -3964,7 +3238,6 @@ function TripsDirectory({
           ];
           setItems(nextItems);
           visibleTripCountRef.current = Math.max(20, nextItems.length);
-          setFilterMembers(data.filterMembers || []);
           if(data.statusCounts)setStatusCounts({all:Number(data.statusCounts.all||0),ongoing:Number(data.statusCounts.ongoing||0),upcoming:Number(data.statusCounts.upcoming||0),past:Number(data.statusCounts.past||0),favorite:Number(data.statusCounts.favorite||0)});
           setHasMore(Boolean(data.hasMore));
           hasContentRef.current = true;
@@ -3998,7 +3271,7 @@ function TripsDirectory({
     tripType,
     dateFrom,
     dateTo,
-    selectedMembers,
+    selectedPlace,
     flights,
     queryText,
     sort,
@@ -4025,7 +3298,7 @@ function TripsDirectory({
     });
     if (dateFrom) params.set("from", dateFrom);
     if (dateTo) params.set("to", dateTo);
-    if (selectedMembers.length) params.set("member", selectedMembers.join(","));
+    if (selectedPlace.length) params.set("place", selectedPlace);
     if (flights !== "all") params.set("flights", flights);
     if (queryText.trim()) params.set("q", queryText.trim());
     try {
@@ -4091,7 +3364,25 @@ function TripsDirectory({
     {value:"domestic",label:"ในประเทศ",Icon:MapPin},
     {value:"international",label:"ต่างประเทศ",Icon:Globe2},
   ];
-  const hasActiveTripFilters=flights!=="all"||tripType!=="all"||Boolean(dateFrom||dateTo)||selectedMembers.length>0;
+  const hasActiveTripFilters=flights!=="all"||tripType!=="all"||Boolean(dateFrom||dateTo)||selectedPlace.length>0;
+  const groupedTrips = useMemo(() => {
+    if (groupBy === "kind") return items.map(trip => ({ trip, heading: "" }));
+    const groups = new Map<string, Trip[]>();
+    for (const trip of items) {
+      const key = groupBy === "country"
+        ? countryByCode(trip.country_code || "")?.nameTh || trip.country_name || "ยังไม่ระบุประเทศ"
+        : trip.start_date?.slice(0, 7) || "ยังไม่ระบุวันที่";
+      const group = groups.get(key);
+      if (group) group.push(trip);
+      else groups.set(key, [trip]);
+    }
+    return Array.from(groups).sort((a,b)=>groupBy==="country" ? Number(a[1][0].country_code==="TH")-Number(b[1][0].country_code==="TH") : 0).flatMap(([key, trips]) => {
+      const label = groupBy === "time" && /^\d{4}-\d{2}$/.test(key)
+        ? new Date(key + "-01T12:00:00").toLocaleDateString("th-TH", {month:"long",year:"numeric"})
+        : key;
+      return trips.map((trip, i) => ({ trip, heading: i ? "" : label }));
+    });
+  }, [items, groupBy]);
   const firstPastTripIndex = status === "all" && sort === "latest"
     ? items.findIndex((trip) => tripTemporalStatus(trip, now).past)
     : -1;
@@ -4099,58 +3390,38 @@ function TripsDirectory({
     <>
       <div className="screen trips-directory">
       <PageIntro title={t("ทริป")} titleIcon={<NavIcon name="trip" filled width={22} height={22} aria-hidden="true" />} subtitle={t("เก็บทุกการเดินทาง ไว้ในที่เดียว")}/>
-      <div className="trip-directory-search-row">
-          <label className="trip-search trip-ideas-search trip-directory-search">
-            <Search size={20} />
-            <input
-              type="search"
-              value={queryText}
-              onChange={(event) => setQueryText(event.target.value)}
-              placeholder={t("ค้นหาทริป เมือง หรือประเทศ")}
-              aria-label={t("ค้นหาทริป เมือง หรือประเทศ")}
-            />
-            {queryText && (
-              <button
-                type="button"
-                onClick={() => setQueryText("")}
-                aria-label={t("ยกเลิก")}
-              >
-                <X size={15} />
-              </button>
-            )}
-          </label>
-          <button className={`trip-directory-filter-toggle ${filtersOpen||hasActiveTripFilters?"active":""}`} type="button" onClick={()=>{setDraftFlights(flights);setDraftTripType(tripType);setDraftFrom(dateFrom);setDraftTo(dateTo);setDraftMembers([...selectedMembers]);setFiltersOpen(true)}} aria-expanded={filtersOpen} aria-label={t("ตั้งค่าตัวกรอง")}><Settings2 size={21}/>{hasActiveTripFilters?<i className="notification-dot trip-directory-filter-dot" aria-label={t("กำลังใช้ตัวกรอง")}/>:null}</button>
-          <button className={`trip-directory-filter-toggle ${sortOpen || sort !== "latest" ? "active" : ""}`} type="button" onClick={() => setSortOpen(true)} aria-expanded={sortOpen} aria-label={t("เรียงลำดับทริป")} title={t("เรียงลำดับทริป")}><ArrowDownUp size={21}/>{sort !== "latest" && <i className="notification-dot trip-directory-filter-dot" aria-label={t("กำลังใช้การเรียงลำดับ")}/>}</button>
-          <button className="trip-directory-add-button" type="button" onClick={createTrip} aria-label={t("สร้างทริปใหม่")} title={t("สร้างทริปใหม่")}><Plus size={21}/></button>
-      </div>
+      <TripDirectoryControls query={queryText} onQuery={setQueryText} t={t}
+        expanded={filtersOpen} active={hasActiveTripFilters}
+        openFilters={()=>{setDraftFlights(flights);setDraftTripType(tripType);setDraftFrom(dateFrom);setDraftTo(dateTo);setDraftPlace(selectedPlace);setFiltersOpen(true)}}
+        addLabel={t("สร้างทริปใหม่")} onAdd={createTrip}
+        sort={<AppButton onlineOnly variant="filter" className={`${sortOpen || sort !== "latest" ? "active" : ""}`} type="button" onClick={() => setSortOpen(true)} aria-expanded={sortOpen} aria-label={t("เรียงลำดับทริป")} title={t("เรียงลำดับทริป")}><ArrowDownUp size={21}/>{sort !== "latest" && <i className="notification-dot trip-directory-filter-dot" aria-label={t("กำลังใช้การเรียงลำดับ")}/>}</AppButton>}
+      />
+      {hasActiveTripFilters && <div className="ux-row"><span>{[tripType==="domestic"?"ในประเทศ":tripType==="international"?"ต่างประเทศ":"", dateFrom, dateTo, placeChoice(tripType,selectedPlace)?.nameTh,flights!=="all"?"เที่ยวบิน":""].filter(Boolean).join(" · ")}</span>
+        <OnlineButton onClick={()=>{setFlights("all");setTripType("all");setDateFrom("");setDateTo("");setSelectedPlace("")}}>ล้างตัวกรอง</OnlineButton></div>}
       {sortOpen && <BottomSheet className="trip-sort-sheet" title={t("เรียงลำดับทริป")} subtitle={t("เลือกแล้วแสดงผลทันที โดยใช้ตัวกรองเดิมของคุณ")} onClose={() => setSortOpen(false)}>
         <div className="trip-sort-options" role="group" aria-label={t("วิธีเรียงลำดับทริป")}>
-          {TRIP_SORT_OPTIONS.map(option => <button type="button" key={option.value} className={sort === option.value ? "active" : ""} aria-pressed={sort === option.value} onClick={() => { setSort(option.value); setSortOpen(false); }}>
+          {TRIP_SORT_OPTIONS.map(option => <OnlineButton type="button" key={option.value} className={sort === option.value ? "active" : ""} aria-pressed={sort === option.value} onClick={() => { setSort(option.value); setSortOpen(false); }}>
             <span><strong>{t(option.label)}</strong><small>{t(option.description)}</small></span><CheckCircle2 size={20} aria-hidden="true"/>
-          </button>)}
+          </OnlineButton>)}
         </div>
       </BottomSheet>}
       {filtersOpen&&(
         <BottomSheet
           title={t("เลือกตัวกรองทริป")}
-          subtitle={t("เลือกช่วงวันที่ เที่ยวบิน และผู้ร่วมทริป แล้วกดแสดงผล")}
+          subtitle={t("เลือกจุดหมาย ช่วงวันที่ และเที่ยวบิน")}
           closeLabel={t("ยกเลิก")}
           onClose={()=>setFiltersOpen(false)}
-          onSubmit={(event)=>{event.preventDefault();if(invalidDateRange)return;setFlights(draftFlights);setTripType(draftTripType);setDateFrom(draftFrom);setDateTo(draftTo);setSelectedMembers([...draftMembers]);setFiltersOpen(false)}}
-          className="trip-directory-filter-sheet"
+          onSubmit={(event)=>{event.preventDefault();if(invalidDateRange)return;setFlights(draftFlights);setTripType(draftTripType);setDateFrom(draftFrom);setDateTo(draftTo);setSelectedPlace(draftPlace);setFiltersOpen(false)}}
+          className="trip-directory-filter-sheet trip-art-filter"
           bodyClassName="bottom-sheet-body trip-directory-filter-body"
           submitLabel={t("แสดงผล")}
           submitDisabled={invalidDateRange}
           deleteLabel={t("รีเซ็ตตัวกรอง")}
           deleteIcon={<RotateCcw size={18}/>}
-          onDelete={()=>{setFlights("all");setDraftFlights("all");setDraftTripType("all");setDraftFrom("");setDraftTo("");setDraftMembers([]);setSelectedMembers([]);setTripType("all");setDateFrom("");setDateTo("");setFiltersOpen(false)}}
+          onDelete={()=>{setFlights("all");setDraftFlights("all");setDraftTripType("all");setDraftFrom("");setDraftTo("");setDraftPlace("");setSelectedPlace("");setTripType("all");setDateFrom("");setDateTo("");setFiltersOpen(false)}}
         >
-          <section className="trip-directory-filter-section">
-            <h3>{t("ประเภททริป")}</h3>
-            <div className="trip-type-options status-filter trip-directory-type-options" role="group" aria-label={t("ประเภททริป")}>
-              {tripTypes.map(({value,label,Icon})=><button type="button" key={value} className={`${draftTripType===value?"active":""} status-${value}`} onClick={()=>setDraftTripType(value)} aria-pressed={draftTripType===value}><Icon size={24}/><span><strong>{t(label)}</strong></span></button>)}
-            </div>
-          </section>
+          <TripTypeFilter options={tripTypes} value={draftTripType} onChange={next=>{setDraftTripType(next);setDraftPlace("")}} t={t} />
+          <PlaceFilter type={draftTripType} value={draftPlace} onChange={setDraftPlace} />
           <section className="trip-directory-filter-section">
             <h3>{t("ช่วงวันที่เดินทาง")}</h3>
             <div className="form-row trip-directory-date-range">
@@ -4165,7 +3436,6 @@ function TripsDirectory({
             </div>
             {invalidDateRange ? <p role="alert" className="trip-favorite-error">{t("วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น")}</p> : null}
           </section>
-          <TripMemberFilter members={filterMembers} selected={draftMembers} onChange={setDraftMembers} />
           <section className="trip-directory-filter-section">
             <div className="field">
               <label htmlFor="trip-flight-filter">{t("เที่ยวบิน")}</label>
@@ -4179,20 +3449,21 @@ function TripsDirectory({
         </BottomSheet>
       )}
       <TripSegmentedFilter value={status} options={statuses} onChange={setStatus} ariaLabel={t("กรองทริปตามสถานะ")} tripLabel={t("ทริป")}/>
+      <TripGrouping value={groupBy} onChange={setGroupBy} />
       {favoriteError ? <p className="trip-favorite-error" role="alert">{favoriteError}</p> : null}
       {directoryLoading ? (
         <div className="compact-trip-grid compact-trip-list-skeleton" role="status" aria-label={t("กำลังโหลดทริป…")}>
           {Array.from({length:4},(_,index)=><span className="compact-trip-skeleton-card" key={index}><i/><b><em/><em/><em/></b></span>)}
         </div>
-      ) : directoryError ? <div role="alert" className="card"><p>{directoryError}</p><button type="button" onClick={() => { setLoading(true); setRefreshToken(value => value + 1); }}>{t("ลองอีกครั้ง")}</button></div> : items.length ? (
+      ) : directoryError ? <div role="alert" className="card"><p>{directoryError}</p><OnlineButton type="button" onClick={() => { setLoading(true); setRefreshToken(value => value + 1); }}>{t("ลองอีกครั้ง")}</OnlineButton></div> : items.length ? (
         <>
           <div className="compact-trip-grid">
-            {items.map((trip, index) => (
+            {groupedTrips.map(({trip, heading}, index) => (
               <Fragment key={trip.id}>
-                {firstPastTripIndex > 0 && index === firstPastTripIndex ? (
-                  <div className="trip-ideas-divider trip-directory-divider" role="separator" aria-label={t("ทริปที่ผ่านมาแล้ว")}>
+                {heading || (groupBy === "kind" && firstPastTripIndex > 0 && index === firstPastTripIndex) ? (
+                  <div className="trip-directory-divider" role="separator" aria-label={heading || t("ทริปที่ผ่านมาแล้ว")}>
                     <span />
-                    <h2>{t("ทริปที่ผ่านมาแล้ว")}</h2>
+                    <h2>{heading || t("ทริปที่ผ่านมาแล้ว")}</h2>
                     <span />
                   </div>
                 ) : null}
@@ -4208,8 +3479,8 @@ function TripsDirectory({
       ) : (
         <EmptyState
           icon={Search}
-          title={status === "favorite" && !queryText && tripType === "all" && !dateFrom && !dateTo && !selectedMembers.length && flights === "all" ? "ยังไม่มีทริปที่ติดดาว" : queryText || status !== "all" || tripType !== "all" || dateFrom || dateTo || selectedMembers.length || flights !== "all" ? "ไม่พบทริปที่ตรงกับตัวกรอง" : "ยังไม่มีทริป"}
-          description={status === "favorite" && !queryText && tripType === "all" && !dateFrom && !dateTo && !selectedMembers.length && flights === "all" ? "กดหัวใจบนการ์ดทริปเพื่อเก็บไว้ที่นี่" : queryText || status !== "all" || tripType !== "all" || dateFrom || dateTo || selectedMembers.length || flights !== "all" ? "ลองเปลี่ยนคำค้นหาหรือตัวกรอง" : "สร้างทริปใหม่ แล้วเริ่มเติมสถานที่ที่อยากไปกัน"}
+          title={status === "favorite" && !queryText && tripType === "all" && !dateFrom && !dateTo && !selectedPlace.length && flights === "all" ? "ยังไม่มีทริปที่ติดดาว" : queryText || status !== "all" || tripType !== "all" || dateFrom || dateTo || selectedPlace.length || flights !== "all" ? "ไม่พบทริปที่ตรงกับตัวกรอง" : "ยังไม่มีทริป"}
+          description={status === "favorite" && !queryText && tripType === "all" && !dateFrom && !dateTo && !selectedPlace.length && flights === "all" ? "กดหัวใจบนการ์ดทริปเพื่อเก็บไว้ที่นี่" : queryText || status !== "all" || tripType !== "all" || dateFrom || dateTo || selectedPlace.length || flights !== "all" ? "ลองเปลี่ยนคำค้นหาหรือตัวกรอง" : "สร้างทริปใหม่ แล้วเริ่มเติมสถานที่ที่อยากไปกัน"}
           action="สร้างทริป"
           onClick={createTrip}
         />
@@ -4257,19 +3528,17 @@ function TripHeader({
     <div className="trip-detail-head has-cover">
       <TripCoverCarousel key={JSON.stringify(tripCovers(trip))} record={trip} />
       {goBack && (
-        <button className="trip-cover-back" type="button" onClick={goBack} aria-label={t("ย้อนกลับ")}>
-          <ChevronLeft size={21} />
-        </button>
+        <BackButton className="trip-cover-back" type="button" onClick={goBack} aria-label={t("ย้อนกลับ")} />
       )}
       {(toggleFavorite || editTrip || ((trip.access_role === "owner" || trip.access_role === "admin") && manageMembers)) && (
         <div className="trip-cover-actions">
-          {toggleFavorite && <button type="button" className={`trip-cover-favorite${trip.is_favorite ? " is-favorite" : ""}`} disabled={favoriteBusy} onClick={toggleFavorite} aria-pressed={Boolean(trip.is_favorite)} aria-label={trip.is_favorite ? "นำออกจากทริปที่ติดดาว" : "ติดดาวทริปนี้"}><Heart size={16} fill={trip.is_favorite ? "currentColor" : "none"} /></button>}
-          {(trip.access_role === "owner" || trip.access_role === "admin") && manageMembers && <button type="button" onClick={manageMembers} aria-label={t("เชิญเพื่อนร่วมทริป")} title={t("เชิญเพื่อนร่วมทริป")}>
+          {toggleFavorite && <TripFavoriteButton placement="cover" favorite={Boolean(trip.is_favorite)} onToggle={toggleFavorite} disabled={favoriteBusy} />}
+          {(trip.access_role === "owner" || trip.access_role === "admin") && manageMembers && <AppButton variant="media" onlineOnly type="button" onClick={manageMembers} aria-label={t("เชิญเพื่อนร่วมทริป")} title={t("เชิญเพื่อนร่วมทริป")}>
             <UserPlus size={20} />
-          </button>}
-          {editTrip && (trip.access_role === "owner" || trip.access_role === "admin") && <button type="button" onClick={editTrip} aria-label={t("แก้ไข")} title={t("แก้ไข")}>
+          </AppButton>}
+          {editTrip && (trip.access_role === "owner" || trip.access_role === "admin") && <AppButton variant="media" type="button" onClick={editTrip} aria-label={t("แก้ไข")} title={t("แก้ไข")}>
             <Pencil size={20} />
-          </button>}
+          </AppButton>}
         </div>
       )}
       <div
@@ -4278,7 +3547,7 @@ function TripHeader({
         {!ended && (temporal.ongoing ? (
           <span className="trip-header-countdown is-ongoing"><CalendarDays size={12} />{countdownLabel}</span>
         ) : <TripCountdownBadge label={countdownLabel} />)}
-        <h1 className="page-title">{trip.name}</h1>
+        <h1 className="page-title">{singleLineName(trip.name)}</h1>
         <span className="eyebrow"><TripDestinationLines trip={trip}/></span>
         <p className="page-sub">{tripHeaderRangeLabel(trip)}</p>
       </div>
@@ -4320,29 +3589,36 @@ function useTripCompletionStatus(
   totalDays: number,
   countryCode?: string | null,
 ) {
-  const [completion, setCompletion] = useState<TripCompletionStatus>({
-    flightIncomplete: false,
-    accommodationIncomplete: false,
-    insuranceIncomplete: false,
-    checklistIncomplete: false,
-  });
+  const key = `trip:${tripId}:completion`;
+  const [completion, setCompletion] = useState(() =>
+    peekClientResource<TripCompletionStatus>(key) ?? {
+      flightIncomplete: false,
+      accommodationIncomplete: false,
+      insuranceIncomplete: false,
+      checklistIncomplete: false,
+    }
+  );
   useEffect(() => {
     let active = true;
+    let revision = 0;
     async function loadCompletion() {
+      const request = ++revision;
+      if (!navigator.onLine) return;
       try {
-        const response = await fetch(`/api/trips/${tripId}/completion`, {
-          cache: "no-store",
-        });
-        const body = await response.json();
-        if (!active || !response.ok) return;
-        setCompletion({
-          flightIncomplete: Boolean(body.flightIncomplete),
-          accommodationIncomplete: Boolean(body.accommodationIncomplete),
-          insuranceIncomplete: Boolean(body.insuranceIncomplete),
-          checklistIncomplete: Boolean(body.checklistIncomplete),
-        });
+        const next = await loadClientResource(key, async () => {
+          const response = await fetch(`/api/trips/${tripId}/completion`, { cache: "no-store" });
+          if (!response.ok) throw new Error("Completion unavailable");
+          const body = await response.json();
+          return {
+            flightIncomplete: Boolean(body.flightIncomplete),
+            accommodationIncomplete: Boolean(body.accommodationIncomplete),
+            insuranceIncomplete: Boolean(body.insuranceIncomplete),
+            checklistIncomplete: Boolean(body.checklistIncomplete),
+          };
+        }, true);
+        if (active && request === revision) setCompletion(next);
       } catch {
-        // Status dots are supplemental; navigation remains available offline.
+        // Keep the last known indicators on transient network failures.
       }
     }
     const handleChanged = (event: Event) => {
@@ -4350,12 +3626,14 @@ function useTripCompletionStatus(
       if (!changedTripId || changedTripId === tripId) void loadCompletion();
     };
     void loadCompletion();
+    window.addEventListener("online", loadCompletion);
     window.addEventListener("trip-completion-changed", handleChanged);
     return () => {
       active = false;
+      window.removeEventListener("online", loadCompletion);
       window.removeEventListener("trip-completion-changed", handleChanged);
     };
-  }, [tripId, hasFlights, hasAccommodations, totalDays, countryCode]);
+  }, [key, tripId, hasFlights, hasAccommodations, totalDays, countryCode]);
   return completion;
 }
 
@@ -4378,27 +3656,6 @@ function TripSectionNav({
   const [confirmDownload, setConfirmDownload] = useState(false);
   const [downloadFile, setDownloadFile] = useState<File | null>(null);
   const [downloadError, setDownloadError] = useState("");
-  useEffect(() => {
-    if (!moreOpen) return;
-    const root = document.documentElement;
-    const body = document.body;
-    const scrollY = window.scrollY;
-    const previousPosition = body.style.position;
-    const previousTop = body.style.top;
-    const previousWidth = body.style.width;
-    const alreadyLocked = root.classList.contains("sheet-open");
-    root.classList.add("sheet-open");
-    body.style.position = "fixed";
-    body.style.top = `-${scrollY}px`;
-    body.style.width = "100%";
-    return () => {
-      body.style.position = previousPosition;
-      body.style.top = previousTop;
-      body.style.width = previousWidth;
-      if (!alreadyLocked) root.classList.remove("sheet-open");
-      window.scrollTo(0, scrollY);
-    };
-  }, [moreOpen]);
   type TripMenuItem = {
     id: string;
     label: string;
@@ -4419,7 +3676,7 @@ function TripSectionNav({
     { id: "flights", label: "เที่ยวบิน", Icon: Plane, disabled: !trip.has_flights, availableInTrip: Boolean(trip.has_flights), hasNotification: completion.flightIncomplete, active: active === "flights", action: () => select("flights") },
     { id: "stays", label: "ที่พัก", Icon: BedDouble, disabled: trip.total_days <= 1, availableInTrip: trip.total_days > 1, hasNotification: completion.accommodationIncomplete, active: active === "stays", action: () => select("stays") },
     { id: "checklist", label: "Checklist", Icon: ClipboardList, hasNotification: completion.checklistIncomplete, active: active === "workspace" && workspaceTab === "checklist", action: () => select("workspace", "checklist") },
-    { id: "contents", label: "Contents", Icon: Clapperboard, active: active === "contents", action: () => select("contents") },
+    { id: "contents", label: "คอนเทนต์", Icon: Clapperboard, active: active === "contents", action: () => select("contents") },
     {
       id: "photos",
       label: "อัลบั้ม",
@@ -4449,10 +3706,10 @@ function TripSectionNav({
     <>
       <nav className="trip-section-nav has-5-items" aria-label={t("เลือกข้อมูลทริป")}>
         {primary.map(({ id, label, Icon, action, active: isActive, disabled, hasNotification }) => (
-          <button type="button" className={`trip-menu-${id}${isActive ? " active" : ""}`} key={id} onClick={action} disabled={disabled} aria-current={isActive ? "page" : undefined}>
+          <OnlineButton allowOffline={id!=="photos" && id!=="export"} type="button" className={`trip-menu-${id}${isActive ? " active" : ""}`} key={id} onClick={action} disabled={disabled} aria-current={isActive ? "page" : undefined}>
             <i className="trip-section-icon"><Icon className="trip-menu-fill-icon" size={26} aria-hidden="true" />{hasNotification ? <b className="notification-dot" aria-label={t("ข้อมูลยังไม่ครบ")} /> : null}</i>
             <span>{t(label)}</span>
-          </button>
+          </OnlineButton>
         ))}
         <button type="button" className={`trip-menu-more${overflowIsActive ? " active" : ""}`} onClick={() => setMoreOpen(true)} aria-expanded={moreOpen}>
           <i className="trip-section-icon"><Menu className="trip-menu-fill-icon" size={26} aria-hidden="true" />{overflowHasNotification ? <b className="notification-dot" aria-label={t("มีข้อมูลที่ต้องกรอกเพิ่มเติม")} /> : null}</i>
@@ -4460,19 +3717,15 @@ function TripSectionNav({
         </button>
       </nav>
       {moreOpen && typeof document !== "undefined" && createPortal(
-        <div className="trip-menu-sheet-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setMoreOpen(false)}>
-          <section className="trip-menu-sheet" role="dialog" aria-modal="true" aria-label={t("เมนูทั้งหมด")}>
-            <span className="sheet-grabber" />
-            <header><div><strong>{t("เมนูทั้งหมด")}</strong><small>{t("เลือกข้อมูลหรือเครื่องมือของทริป")}</small></div><button type="button" onClick={() => setMoreOpen(false)} aria-label={t("ปิด")}><X size={19} /></button></header>
+        <BottomSheet title={t("เมนูทั้งหมด")} subtitle={t("เลือกข้อมูลหรือเครื่องมือของทริป")} closeLabel={t("ปิด")} onClose={()=>setMoreOpen(false)}>
             <div className="trip-menu-sheet-grid">
               {sections.map(({ id, label, Icon, action, active: isActive, disabled, hasNotification }) => (
-                <button type="button" key={id} className={`trip-menu-${id}${isActive ? " active" : ""}`} disabled={disabled} onClick={() => closeAndRun(action)}>
+                <OnlineButton allowOffline={id!=="photos" && id!=="export"} type="button" key={id} className={`trip-menu-${id}${isActive ? " active" : ""}`} disabled={disabled} onClick={() => closeAndRun(action)}>
                   <i><Icon className="trip-menu-fill-icon" size={26} aria-hidden="true" />{hasNotification ? <b className="notification-dot" aria-label={t("ข้อมูลยังไม่ครบ")} /> : null}</i><span>{t(label)}</span>
-                </button>
+                </OnlineButton>
               ))}
             </div>
-          </section>
-        </div>, document.body)}
+          </BottomSheet>, document.body)}
       {planImageOpen && trip.summary_image_url && (
         <AttachmentPreviewOverlay
           preview={{ url: trip.summary_image_url, title: t("แพลนเที่ยว"), mimeType: "image/jpeg" }}
@@ -4564,7 +3817,7 @@ function SwipeableTimelineDay({
   day: number;
   totalDays: number;
   setDay: (day: number) => void;
-  children: (day: number) => ReactNode;
+  children: (day: number, current: boolean) => ReactNode;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -4579,7 +3832,9 @@ function SwipeableTimelineDay({
   } | null>(null);
   const dragFrame = useRef<number | null>(null);
   const settleTimer = useRef<number | null>(null);
-  const suppressClick = useRef(false);
+  // Guard only the compatibility click from the current drag. A diagonal
+  // release may recenter without firing transitionend.
+  const suppressUntil = useRef(0);
   const targetDay = useRef<number | null>(null);
   const settling = useRef(false);
   useEffect(() => () => {
@@ -4616,9 +3871,7 @@ function SwipeableTimelineDay({
     if (nextDay !== null) flushSync(() => setDay(nextDay));
     centerTrack();
     settling.current = false;
-    window.setTimeout(() => {
-      suppressClick.current = false;
-    }, 80);
+
   }
   const queueDrag = () => {
     if (dragFrame.current !== null) return;
@@ -4631,12 +3884,14 @@ function SwipeableTimelineDay({
     });
   };
   const cancelSwipe = () => {
+    if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
+    settleTimer.current = null;
     if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current);
     dragFrame.current = null;
     pointerStart.current = null;
     targetDay.current = null;
     settling.current = false;
-    suppressClick.current = false;
+    suppressUntil.current = 0;
     centerTrack();
   };
   const finishSwipe = (clientX: number, clientY: number) => {
@@ -4645,6 +3900,7 @@ function SwipeableTimelineDay({
     if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current);
     dragFrame.current = null;
     if (!start) return;
+    if (start.axis === "horizontal") suppressUntil.current = performance.now() + 450;
     const deltaX = clientX - start.x;
     const deltaY = clientY - start.y;
     if (
@@ -4667,7 +3923,6 @@ function SwipeableTimelineDay({
       settleTrack("translate3d(-33.333333%, 0, 0)", null);
       return;
     }
-    suppressClick.current = true;
     settleTrack(
       deltaX < 0
         ? "translate3d(-66.666667%, 0, 0)"
@@ -4713,11 +3968,13 @@ function SwipeableTimelineDay({
       if (!touch) return;
       const deltaX = touch.clientX - start.x;
       const deltaY = touch.clientY - start.y;
-      if (!start.axis && Math.max(Math.abs(deltaX), Math.abs(deltaY)) >= 4)
-        start.axis = Math.abs(deltaX) >= Math.abs(deltaY) ? "horizontal" : "vertical";
+      if (!start.axis) {
+        if (performance.now() - start.startedAt >= longPressMs) return cancelSwipe();
+        start.axis = gestureAxis(deltaX, deltaY);
+      }
       if (start.axis !== "horizontal") return;
       if (event.cancelable) event.preventDefault();
-      suppressClick.current = true;
+      suppressUntil.current = performance.now() + 450;
       const atBoundary =
         (day === 1 && deltaX > 0) ||
         (day === totalDays && deltaX < 0);
@@ -4729,23 +3986,27 @@ function SwipeableTimelineDay({
       if (touch) finishSwipe(touch.clientX, touch.clientY);
     };
     const onTouchCancel = () => cancelSwipe();
+    const interrupt = onGestureInterrupted(cancelSwipe);
     container.addEventListener("touchstart", onTouchStart, { passive: true });
     container.addEventListener("touchmove", onTouchMove, { passive: false });
     container.addEventListener("touchend", onTouchEnd, { passive: true });
     container.addEventListener("touchcancel", onTouchCancel, { passive: true });
     return () => {
+      interrupt();
       container.removeEventListener("touchstart", onTouchStart);
       container.removeEventListener("touchmove", onTouchMove);
       container.removeEventListener("touchend", onTouchEnd);
       container.removeEventListener("touchcancel", onTouchCancel);
     };
   }, [day, totalDays, setDay]);
-  if (totalDays <= 1) return <>{children(day)}</>;
+  if (totalDays <= 1) return <>{children(day,true)}</>;
   const panels = [day - 1, day, day + 1];
   return (
     <div
       ref={containerRef}
       className="timeline-day-swipe"
+      onPointerDownCapture={() => { suppressUntil.current = 0; }}
+      onTouchStartCapture={() => { suppressUntil.current = 0; }}
       onPointerDown={(event) => {
         if (event.pointerType === "touch" || !event.isPrimary || settling.current) return;
         pointerStart.current = {
@@ -4765,14 +4026,12 @@ function SwipeableTimelineDay({
         if (!start || start.id !== event.pointerId) return;
         const deltaX = event.clientX - start.x;
         const deltaY = event.clientY - start.y;
-        if (!start.axis && Math.max(Math.abs(deltaX), Math.abs(deltaY)) >= 6) {
-          start.axis =
-            Math.abs(deltaX) > Math.abs(deltaY) * 1.08
-              ? "horizontal"
-              : "vertical";
+        if (!start.axis) {
+          if (performance.now() - start.startedAt >= longPressMs) return cancelSwipe();
+          start.axis = gestureAxis(deltaX, deltaY);
           if (start.axis === "horizontal") {
             event.currentTarget.setPointerCapture(event.pointerId);
-            suppressClick.current = true;
+            suppressUntil.current = performance.now() + 450;
           }
         }
         if (start.axis !== "horizontal") return;
@@ -4794,7 +4053,8 @@ function SwipeableTimelineDay({
         cancelSwipe();
       }}
       onClickCapture={(event) => {
-        if (!suppressClick.current) return;
+        if (!event.detail || performance.now() >= suppressUntil.current) return;
+        suppressUntil.current = 0;
         event.preventDefault();
         event.stopPropagation();
       }}
@@ -4809,12 +4069,12 @@ function SwipeableTimelineDay({
       >
         {panels.map((panelDay, index) => (
           <div
-            key={`${day}:${index}`}
+            key={panelDay}
             className={`timeline-day-swipe-panel${index === 1 ? " is-current" : ""}`}
             aria-hidden={index !== 1}
           >
             {panelDay >= 1 && panelDay <= totalDays
-              ? children(panelDay)
+              ? children(panelDay,index === 1)
               : null}
           </div>
         ))}
@@ -4822,6 +4082,18 @@ function SwipeableTimelineDay({
     </div>
   );
 }
+
+type Forecast = {
+  key: string;
+  time: number;
+  data: {
+    days: Array<{ date: string; minimum: number; maximum: number; code: number; approximate: boolean }>;
+    current: { temperature: number; code: number } | null;
+    city: string;
+    country: string;
+    historical: boolean;
+  };
+};
 
 function TimelineDayShortcuts({
   trip,
@@ -4834,35 +4106,50 @@ function TimelineDayShortcuts({
 }) {
   const t = useT();
   const baseDate = localDate(trip.outbound_departure_at, trip.start_date);
-  const [weather, setWeather] = useState<{ days: Array<{ date: string; minimum: number; maximum: number; code: number; approximate: boolean }>; current: { temperature: number; code: number } | null; city: string; country: string; historical: boolean } | null>(null);
-  const [weatherLoading, setWeatherLoading] = useState(true);
   const weatherLocation = trip.trip_destinations?.[0]?.nameEn || trip.destination;
+  const now = new Date();
+  const ended = tripHasEnded(trip, now);
+  const today = zonedClock(now, trip.timezone).date;
+  const url = useMemo(() => {
+    const dates = Array.from({ length: trip.total_days }, (_, index) => addDays(baseDate, index))
+      .filter(date => ended || date >= today);
+    if (!dates.length) return "";
+    const params = new URLSearchParams({ location: weatherLocation, tripId: trip.id, dates: dates.join(",") });
+    if (trip.country_code) params.set("country", trip.country_code);
+    return `/api/weather?${params}`;
+  }, [baseDate, ended, today, trip.total_days, trip.id, trip.country_code, weatherLocation]);
+  const key = `trip:${trip.id}:weather:${url}`;
+  const [forecast, setForecast] = useState(() => peekClientResource<Forecast>(key));
+  const weather = forecast?.key === key ? forecast.data : null;
   const weatherByDate = new Map((weather?.days || []).map(entry => [entry.date, entry]));
   useEffect(() => {
     let active = true;
-    setWeatherLoading(true);
-    setWeather(null);
-    const now = new Date();
-    const tripEnded = tripHasEnded(trip, now);
-    const today = zonedClock(now, trip.timezone).date;
-    const dates = Array.from({ length: trip.total_days }, (_, index) => addDays(baseDate, index))
-      .filter(date => tripEnded || date >= today);
-    if (!dates.length) {
-      setWeatherLoading(false);
-      return () => { active = false; };
-    }
-    const params = new URLSearchParams({ location: weatherLocation });
-    params.set("tripId", trip.id);
-    params.set("dates", dates.join(","));
-    if (trip.country_code) params.set("country", trip.country_code);
-    fetch(`/api/weather?${params}`, { cache: "no-store" })
-      .then(response => response.ok ? response.json() : Promise.reject(new Error("Weather unavailable")))
-      .then(result => { if (active) setWeather(result); })
-      .catch(() => { if (active) setWeather(null); })
-      .finally(() => { if (active) setWeatherLoading(false); });
-    return () => { active = false; };
-  }, [trip.id, trip.country_code, trip.total_days, trip.timezone, trip.return_departure_at, weatherLocation, baseDate]);
+    const refresh = () => {
+      if (!url || !navigator.onLine) return;
+      const saved = peekClientResource<Forecast>(key);
+      if (saved && Date.now() - saved.time >= 10 * 60_000) invalidateClientResource(key);
+      loadClientResource<Forecast>(key, async () => {
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) throw new Error("Weather unavailable");
+        return { key, time: Date.now(), data: await response.json() };
+      }).then(result => { if (active) setForecast(result); }).catch(() => {
+        // A failed refresh leaves the previous forecast on screen.
+      });
+    };
+    refresh();
+    window.addEventListener("online", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("online", refresh);
+    };
+  }, [key, url]);
   const railRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    rail.scrollLeft = timelinePosition(trip.id)?.rail ?? 0;
+    return () => rememberTimeline(trip.id, { rail: rail.scrollLeft });
+  }, [trip.id]);
   useLayoutEffect(() => {
     const rail = railRef.current;
     if (!rail) return;
@@ -4913,7 +4200,7 @@ function TimelineDayShortcuts({
           const dayWeather = weatherByDate.get(addDays(baseDate, number - 1));
           const temperatureLabel = dayWeather
             ? `${Math.floor(Math.min(dayWeather.minimum, dayWeather.maximum))}°–${Math.ceil(Math.max(dayWeather.minimum, dayWeather.maximum))}°C`
-            : weather?.historical ? "—" : weather?.current ? `${Math.round(weather.current.temperature)}°C` : weatherLoading ? "···" : "—";
+            : weather?.historical ? "—" : weather?.current ? `${Math.round(weather.current.temperature)}°C` : "—";
           const weatherCode = dayWeather?.code ?? weather?.current?.code;
           return (
         <button
@@ -4936,12 +4223,10 @@ function TimelineDayShortcuts({
           <span className="timeline-day-shortcut-main">
             <span className="timeline-day-shortcut-label">
               <strong>{tripWeekdayLabel(baseDate, number, activeLang)} {Number(addDays(baseDate, number - 1).slice(8, 10))}</strong>
-              <span className="timeline-day-shortcut-number">(day {displayTripDay(trip, number)})</span>
+              <span className="timeline-day-shortcut-number">{typeof weatherCode === "number" && <WeatherIcon code={weatherCode} />}{activeLang === "EN" ? "Day" : "วันที่"} {displayTripDay(trip, number)}</span>
             </span>
             <span className="timeline-day-shortcut-weather" title={weather ? `${weather.city}${weather.country ? `, ${weather.country}` : ""}` : t("อุณหภูมิไม่พร้อมใช้งาน")}>
-              {weatherLoading && !weather
-                ? <RefreshCw className="analytics-refresh-spinning" size={13} aria-label={t("กำลังโหลดอุณหภูมิ")} />
-                : <><WeatherIcon code={typeof weatherCode === "number" ? weatherCode : 3} /><span>{temperatureLabel}</span></>}
+              <span>{temperatureLabel}</span>
             </span>
           </span>
           {dayWeather?.approximate && <span className="timeline-day-shortcut-qualifier">(คาดการณ์)</span>}
@@ -4981,6 +4266,7 @@ function TimelineDayPicker({
   const t = useT();
   const [pickerMode, setPickerMode] = useState<"select" | "swap" | null>(null);
   const [busyDay, setBusyDay] = useState<number | null>(null);
+  const online = useOnline();
   const [pendingSwapDay, setPendingSwapDay] = useState<number | null>(null);
   const [pickerError, setPickerError] = useState("");
   const days = Array.from({ length: trip.total_days }, (_, index) => index + 1);
@@ -5031,8 +4317,8 @@ function TimelineDayPicker({
         )}
         subtitle={`${dateLabel} · ${t(`${itemCount} สถานที่`)}`}
         actions={<>
-          <button type="button" className="timeline-add-place trip-section-add" onClick={addPlace} aria-label={t(`เพิ่มรายการวันที่ ${displayTripDay(trip, day)}`)} title={t("เพิ่มสถานที่")}><Plus size={21} /><span>{t("เพิ่มสถานที่")}</span></button>
-          {swapDay && trip.total_days > 1 ? <button type="button" className="timeline-swap-days" onClick={() => { setPendingSwapDay(null); setPickerError(""); setPickerMode("swap"); }} aria-label={t("สลับวัน")} title={t("สลับวัน")}><ArrowUpDown size={17} /><span>{t("สลับวัน")}</span></button> : null}
+          <AddButton type="button" className="timeline-add-place" onClick={addPlace} aria-label={t(`เพิ่มรายการวันที่ ${displayTripDay(trip, day)}`)} title={t("เพิ่มสถานที่")}><span>{t("เพิ่มสถานที่")}</span></AddButton>
+          {swapDay && trip.total_days > 1 ? <OnlineButton type="button" className="timeline-swap-days" onClick={() => { setPendingSwapDay(null); setPickerError(""); setPickerMode("swap"); }} aria-label={t("สลับวัน")} title={t("สลับวัน")}><ArrowUpDown size={17} /><span>{t("สลับวัน")}</span></OnlineButton> : null}
         </>}
       />
       {trip.total_days > 1 && pickerMode && typeof document !== "undefined" && createPortal(
@@ -5047,7 +4333,7 @@ function TimelineDayPicker({
             className="timeline-day-sheet"
             bodyClassName="bottom-sheet-body timeline-day-sheet-body"
             submitLabel={t(busyDay !== null ? "กำลังสลับ…" : "ยืนยันสลับวัน")}
-            submitDisabled={pendingSwapDay === null || busyDay !== null}
+            submitDisabled={!online || pendingSwapDay === null || busyDay !== null}
           >
             {dayPickerContent}
           </BottomSheet>
@@ -5096,6 +4382,278 @@ function TimelineInsertPlaceButton({
     </button>
   );
 }
+
+// Count shared images in two passes instead of scanning the trip for each card.
+function countImageFollowers(items: Itinerary[]) {
+  const counts = new Map<string, { all: number; places: number }>();
+  const key = (item: Itinerary, url: string) =>
+    JSON.stringify([
+      item.address?.trim().toLocaleLowerCase().replace(/\s+/g, " "),
+      url,
+    ]);
+  for (const item of items) {
+    if (item.image_url || !item.location_image_url || !item.address?.trim())
+      continue;
+    const id = key(item, item.location_image_url);
+    const count = counts.get(id) ?? { all: 0, places: 0 };
+    count.all++;
+    if (!item.accommodation_id) count.places++;
+    counts.set(id, count);
+  }
+  const result = new Map<string, number>();
+  for (const item of items) {
+    const hotel = item.accommodation_id && item.accommodation_image_url;
+    const source = hotel || item.image_url;
+    if (!source) continue;
+    const count = counts.get(key(item, source));
+    if (count) result.set(item.id, hotel ? count.places : count.all);
+  }
+  return result;
+}
+
+type TimelineActions = {
+  addPlace: (day: number, time?: string) => void;
+  editPlace: (item: Itinerary) => void;
+  openCost: (item: Itinerary, index?: number) => void;
+  setOpenAccommodationDay: (day: number) => void;
+  setOpenAccommodationId: (id: string) => void;
+};
+
+const TimelineStop = memo(function TimelineStop({
+  item,
+  previous,
+  last,
+  tripId,
+  followers,
+  isCurrent,
+  isNext,
+  isPast,
+  actions,
+}: {
+  item: Itinerary;
+  previous: Itinerary | null;
+  last: boolean;
+  tripId: string;
+  followers: number;
+  isNext: boolean;
+  isCurrent: boolean;
+  isPast: boolean;
+  actions: { current: TimelineActions };
+}) {
+  const t = useT();
+  const day = item.day_number;
+  const itemCosts = item.cost_items || [];
+
+  const openTimelineItem = () => {
+    if (item.accommodation_id) {
+      actions.current.setOpenAccommodationDay(item.day_number);
+      actions.current.setOpenAccommodationId(item.accommodation_id);
+    } else {
+      actions.current.editPlace(item);
+    }
+  };
+
+  const [directionsOpen, setDirectionsOpen] = useState(false);
+  const origin = previous?.address || previous?.place_name || "";
+  const destination = item.address || item.place_name;
+  const mode = item.transport_mode?.includes("เดิน")
+    ? "walking"
+    : item.transport_mode?.includes("รถยนต์") ||
+        item.transport_mode?.includes("แท็กซี่")
+      ? "driving"
+      : "transit";
+  const mapsUrl = previous
+    ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&travelmode=${mode}`
+    : "";
+  const currentLocationMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=${mode}`;
+  return (
+    <div
+      data-itinerary-id={item.id}
+      className={`timeline-stop ${isNext ? "next-stop" : ""} ${item.accommodation_id ? "accommodation-stop" : ""} ${isCurrent ? "current-stop" : ""} ${isPast ? "past-stop" : ""}`}
+    >
+      {previous && (
+        <TimelineInsertPlaceButton
+          previous={previous}
+          next={item}
+          onClick={(defaultTime) => actions.current.addPlace(day, defaultTime)}
+        />
+      )}
+      {previous && item.transport_mode && (
+        <div className="transport transport-to-stop">
+          <TransportModeIcon mode={item.transport_mode} />
+          <span>{t(item.transport_mode)}</span>
+        </div>
+      )}
+      <div className="event">
+        <div className="event-dot">
+          {item.accommodation_id ? (
+            <BedDouble size={16} />
+          ) : (
+            <MapPin size={16} />
+          )}
+        </div>
+        <article
+          className={`event-card editable-event-card${itemCosts.length ? " has-expenses" : ""}`}
+        >
+          <div
+            className="event-card-main"
+            role="button"
+            tabIndex={0}
+            onClick={(event) => {
+              if (!(event.target as HTMLElement).closest("button,a"))
+                openTimelineItem();
+            }}
+            onKeyDown={(event) => {
+              if (event.target !== event.currentTarget) return;
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                openTimelineItem();
+              }
+            }}
+          >
+            <button
+              type="button"
+              className={`event-image ${item.image_url || item.location_image_url || item.accommodation_image_url ? "" : "is-placeholder"}`}
+              onClick={openTimelineItem}
+              aria-label={`${t("แก้ไขรายการ")} ${item.place_name}`}
+              title={t("แก้ไขรายการ")}
+            >
+              <Image
+                src={
+                  item.image_url ||
+                  item.location_image_url ||
+                  item.accommodation_image_url ||
+                  "/travel-postcard-fallback.jpg"
+                }
+                alt={`รูป ${item.place_name}`}
+                fill
+                sizes="108px"
+                unoptimized
+              />
+              <span className="event-time-badge">
+                {item.start_time?.slice(0, 5) ||
+                  (item.accommodation_id ? "23:30" : t("ไม่ระบุเวลา"))}
+                {item.accommodation_id && (
+                  <>
+                    {" "}
+                    ({item.accommodation_night}/{item.accommodation_nights})
+                  </>
+                )}
+              </span>
+              {followers > 0 ? (
+                <span
+                  className="event-image-source-badge is-source"
+                  title={`รูปต้นทาง · หากเปลี่ยนรูป รายการอีก ${followers} รายการจะเปลี่ยนตาม`}
+                >
+                  <Images size={10} />
+                  รูปต้นทาง
+                </span>
+              ) : null}
+            </button>
+            <div className="event-copy">
+              <div className="timeline-title-row">
+                <h3>{isNext && <span className="ux-next">ถัดไป</span>}{item.place_name}</h3>
+              </div>
+              <AccommodationBookingText
+                platform={item.accommodation_booking_platform}
+              />
+              <p className="event-location">
+                <MapPin size={10} aria-hidden="true" />
+                <span title={item.address || undefined}>
+                  {item.address || t("ยังไม่ได้ระบุสถานที่")}
+                </span>
+              </p>
+              {item.accommodation_id && (
+                <>
+                  {item.transport_note &&
+                    !item.transport_note.startsWith("พักที่นี่ · คืนที่") && (
+                      <p className="event-detail">{item.transport_note}</p>
+                    )}
+                </>
+              )}
+              {!item.accommodation_id && item.transport_note && (
+                <p className="event-detail">{item.transport_note}</p>
+              )}
+            </div>
+          </div>
+          {(itemCosts.length > 0 || Boolean(item.documents?.length)) && (
+            <div className="timeline-card-badges">
+              <TimelineExpenseTags
+                costs={itemCosts}
+                onOpen={(index) => actions.current.openCost(item, index)}
+                tripId={tripId}
+                documents={item.documents}
+              />
+            </div>
+          )}
+          <div className="navigate-actions">
+            {origin ? (
+              <OnlineButton
+                type="button"
+                className="navigate-point-btn navigate-current-btn"
+                aria-label={`${t("นำทางไปยัง")} ${item.place_name}`}
+                aria-haspopup="dialog"
+                aria-expanded={directionsOpen}
+                onClick={() => setDirectionsOpen(true)}
+              >
+                <LocateFixed size={17} />
+              </OnlineButton>
+            ) : (
+              <OnlineAnchor
+                className="navigate-point-btn navigate-current-btn"
+                href={currentLocationMapsUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`${t("นำทางไปยัง")} ${item.place_name}`}
+              >
+                <LocateFixed size={17} />
+              </OnlineAnchor>
+            )}
+          </div>
+          {origin && directionsOpen && createPortal(
+            <BottomSheet
+              className="directions-sheet"
+              title={t("เลือกจุดเริ่มต้น")}
+              subtitle={`${t("นำทางไปยัง")} ${item.place_name}`}
+              closeLabel={t("ปิด")}
+              onClose={() => setDirectionsOpen(false)}
+            >
+              <div className="directions-options">
+                <OnlineAnchor href={currentLocationMapsUrl} target="_blank" rel="noreferrer" onClick={() => setDirectionsOpen(false)}>
+                  <LocateFixed size={21} />
+                  <span>{t("นำทางจากที่อยู่ปัจจุบัน")}</span>
+                </OnlineAnchor>
+                {previous && (
+                  <OnlineAnchor href={mapsUrl} target="_blank" rel="noreferrer" onClick={() => setDirectionsOpen(false)}>
+                    <Navigation size={21} />
+                    <span>{t("นำทางจากจุดก่อนหน้า")}<small>{previous.place_name}</small></span>
+                  </OnlineAnchor>
+                )}
+              </div>
+            </BottomSheet>, document.body
+          )}
+        </article>
+        <div className="timeline-expense-menu">
+          <button
+            type="button"
+            className="timeline-expense-trigger"
+            onClick={() => actions.current.openCost(item)}
+            aria-label={t("เพิ่มค่าใช้จ่าย")}
+            title={t("เพิ่มค่าใช้จ่าย")}
+          >
+            <WalletCards size={17} />
+          </button>
+        </div>
+      </div>
+      {last && (
+        <TimelineInsertPlaceButton
+          previous={item}
+          onClick={(defaultTime) => actions.current.addPlace(day, defaultTime)}
+        />
+      )}
+    </div>
+  );
+});
 
 function TripHub({
   toggleFavorite,
@@ -5168,7 +4726,11 @@ function TripHub({
   const now = useMinuteClock();
   const membersKey = (trip.members || []).map((member) => member.id).join(":");
   const tripDay = tripDayAt(trip, now);
-  const ended = tripHasEnded(trip, now);
+  const followers = useMemo(() => countImageFollowers(items), [items]);
+  const actions = useRef({ addPlace, editPlace, openCost, setOpenAccommodationDay, setOpenAccommodationId });
+  useLayoutEffect(() => {
+    actions.current = { addPlace, editPlace, openCost, setOpenAccommodationDay, setOpenAccommodationId };
+  });
   const itinerariesByDay = useItinerariesByDay(items);
   const hasAccommodations = items.some((item) => Boolean(item.accommodation_id));
   const completion = useTripCompletionStatus(
@@ -5219,17 +4781,6 @@ function TripHub({
     return () =>
       window.removeEventListener("trip-flights-disabled", handleFlightsDisabled);
   }, [trip.id]);
-  useEffect(
-    () =>
-      setDay(
-        ended
-          ? 1
-          : tripDay !== null && tripDay >= 1
-            ? Math.min(tripDay, trip.total_days)
-            : 1,
-      ),
-    [trip.id, trip.total_days, tripDay, ended, setDay],
-  );
   const baseDate = localDate(trip.outbound_departure_at, trip.start_date);
   const swapDay = async (targetDay: number) => {
     const response = await fetch(`/api/trips/${trip.id}/itineraries/swap-days`, {
@@ -5271,7 +4822,7 @@ function TripHub({
       <div className="trip-hub-body">
         {view === "plan" ? (
           <>
-          <div className="section-head timeline-heading">
+          <div className="section-head timeline-heading trip-panel-art">
             <TimelineDayPicker
               trip={trip}
               day={day}
@@ -5288,9 +4839,18 @@ function TripHub({
               <TimelineDayShortcuts trip={trip} day={day} setDay={setDay} />
             </div>
           )}
+          {tripDay !== null && tripDay >= 1 && tripDay <= trip.total_days && <div className="ux-row">
+            <button type="button" onClick={()=>{
+              setDay(tripDay);
+              requestAnimationFrame(()=>requestAnimationFrame(()=>{
+                const panel=document.querySelector(".timeline-day-swipe-panel.is-current") || document.querySelector(".trip-hub-body");
+                (panel?.querySelector(".current-stop") || panel?.querySelector(".next-stop") || panel)?.scrollIntoView({block:"center"});
+              }));
+            }}>ไปยังเวลาปัจจุบัน · {zonedClock(now,trip.timezone).date}</button></div>}
           <SwipeableTimelineDay day={day} totalDays={trip.total_days} setDay={setDay}>
-          {(day) => {
-            const dayItems = itinerariesByDay.get(day) || EMPTY_ITINERARIES;
+          {(day, current) => {
+            const rows = itinerariesByDay.get(day) || EMPTY_ITINERARIES;
+            const dayItems = current ? rows : rows.slice(0, 12);
             const currentIndex =
               tripDay === day
                 ? dayItems.reduce((found, item, index) => {
@@ -5315,192 +4875,21 @@ function TripHub({
                 onClick={() => addPlace(day)}
               />
             ) : (
-              <div className="timeline editable-timeline">
-                {dayItems.map((item, index) => {
-                  const itemCosts = item.cost_items || [];
-                  const imageUsage = timelineImageUsage(item, items);
-                  const openTimelineItem = () => {
-                    if (item.accommodation_id) {
-                      setOpenAccommodationDay(item.day_number);
-                      setOpenAccommodationId(item.accommodation_id);
-                    } else {
-                      editPlace(item);
-                    }
-                  };
-                  const isCurrent = index === currentIndex;
-                  const isPast =
-                    tripDay !== null &&
-                    (tripDay > day ||
-                      (tripDay === day &&
-                        currentIndex >= 0 &&
-                        index < currentIndex));
-                  const previous = index > 0 ? dayItems[index - 1] : null;
-                  const origin =
-                    previous?.address || previous?.place_name || "";
-                  const destination = item.address || item.place_name;
-                  const mode = item.transport_mode?.includes("เดิน")
-                    ? "walking"
-                    : item.transport_mode?.includes("รถยนต์") ||
-                        item.transport_mode?.includes("แท็กซี่")
-                      ? "driving"
-                      : "transit";
-                  const mapsUrl = previous
-                    ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&travelmode=${mode}`
-                    : "";
-                  const currentLocationMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=${mode}`;
-                  return (
-                    <div
-                      data-itinerary-id={item.id}
-                      className={`timeline-stop ${item.accommodation_id ? "accommodation-stop" : ""} ${isCurrent ? "current-stop" : ""} ${isPast ? "past-stop" : ""}`}
-                      key={item.id}
-                    >
-                      {previous && (
-                        <TimelineInsertPlaceButton
-                          previous={previous}
-                          next={item}
-                          onClick={(defaultTime) => addPlace(day, defaultTime)}
-                        />
-                      )}
-                      {index > 0 && item.transport_mode && (
-                        <div className="transport transport-to-stop">
-                          <TransportModeIcon mode={item.transport_mode} />
-                          <span>{t(item.transport_mode)}</span>
-                        </div>
-                      )}
-                      <div className="event">
-                        <div className="event-dot">
-                          {item.accommodation_id ? <BedDouble size={16} /> : <MapPin size={16} />}
-                        </div>
-                        <article
-                          className={`event-card editable-event-card${itemCosts.length ? " has-expenses" : ""}`}
-                        >
-                          <div
-                            className="event-card-main"
-                            role="button"
-                            tabIndex={0}
-                            onClick={(event) => {
-                              if (!(event.target as HTMLElement).closest("button,a")) openTimelineItem();
-                            }}
-                            onKeyDown={(event) => {
-                              if (event.target !== event.currentTarget) return;
-                              if (event.key === "Enter" || event.key === " ") {
-                                event.preventDefault();
-                                openTimelineItem();
-                              }
-                            }}
-                          >
-                            <button
-                              type="button"
-                              className={`event-image ${item.image_url||item.location_image_url||item.accommodation_image_url?"":"is-placeholder"}`}
-                              onClick={openTimelineItem}
-                              aria-label={`${t("แก้ไขรายการ")} ${item.place_name}`}
-                              title={t("แก้ไขรายการ")}
-                            >
-                              <Image
-                                src={item.image_url||item.location_image_url||item.accommodation_image_url||"/travel-postcard-fallback.jpg"}
-                                alt={`รูป ${item.place_name}`}
-                                fill
-                                sizes="108px"
-                                unoptimized
-                              />
-                              <span className="event-time-badge">
-                                {item.start_time?.slice(0, 5) ||
-                                  (item.accommodation_id
-                                    ? "23:30"
-                                    : t("ไม่ระบุเวลา"))}
-                                {item.accommodation_id && (
-                                  <>
-                                    {" "}({item.accommodation_night}/
-                                    {item.accommodation_nights})
-                                  </>
-                                )}
-                              </span>
-                              {(imageUsage.kind === "own" || imageUsage.kind === "accommodation") && imageUsage.followers > 0 ? (
-                                <span
-                                  className="event-image-source-badge is-source"
-                                  title={`รูปต้นทาง · หากเปลี่ยนรูป รายการอีก ${imageUsage.followers} รายการจะเปลี่ยนตาม`}
-                                >
-                                  <Images size={10} />
-                                  รูปต้นทาง
-                                </span>
-                              ) : null}
-                            </button>
-                            <div className="event-copy">
-                              <div className="timeline-title-row">
-                                <h3>{item.place_name}</h3>
-                              </div>
-                              <AccommodationBookingText
-                                platform={item.accommodation_booking_platform}
-                              />
-                              <p className="event-location">
-                                <MapPin size={10} aria-hidden="true" />
-                                <span title={item.address || undefined}>{item.address || t("ยังไม่ได้ระบุสถานที่")}</span>
-                              </p>
-                              {item.accommodation_id && (
-                                <>
-                                  {item.transport_note &&
-                                    !item.transport_note.startsWith(
-                                      "พักที่นี่ · คืนที่",
-                                    ) && (
-                                      <p className="event-detail">
-                                        {item.transport_note}
-                                      </p>
-                                    )}
-                                </>
-                              )}
-                              {!item.accommodation_id && item.transport_note && (
-                                <p className="event-detail">
-                                  {item.transport_note}
-                                </p>
-                              )}
-                              {(itemCosts.length > 0 || Boolean(item.documents?.length)) && (
-                                <div className="timeline-card-badges">
-                                  {itemCosts.length > 0 && (
-                                    <TimelineExpenseTags costs={itemCosts} onOpen={costIndex => openCost(item, costIndex)} />
-                                  )}
-                                  <TimelineDocumentBadges tripId={trip.id} documents={item.documents} />
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                          <div className="navigate-actions">
-                            {previous && (
-                              <a
-                                className="navigate-point-btn"
-                                href={mapsUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                aria-label={`${t("นำทางจาก")} ${previous.place_name} ${t("ไปยัง")} ${item.place_name}`}
-                                title={t("นำทางจากจุดก่อนหน้า")}
-                              >
-                                <Navigation size={17} />
-                              </a>
-                            )}
-                            <a
-                              className="navigate-point-btn navigate-current-btn"
-                              href={currentLocationMapsUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              aria-label={`${t("นำทางจากที่อยู่ปัจจุบัน")} ${t("ไปยัง")} ${item.place_name}`}
-                              title={t("นำทางจากที่อยู่ปัจจุบัน")}
-                            >
-                              <LocateFixed size={17} />
-                            </a>
-                          </div>
-                        </article>
-                        <div className="timeline-expense-menu">
-                          <button type="button" className="timeline-expense-trigger" onClick={() => openCost(item)} aria-label={t("เพิ่มค่าใช้จ่าย")} title={t("เพิ่มค่าใช้จ่าย")}><WalletCards size={17}/></button>
-                        </div>
-                      </div>
-                      {index === dayItems.length - 1 && (
-                        <TimelineInsertPlaceButton
-                          previous={item}
-                          onClick={(defaultTime) => addPlace(day, defaultTime)}
-                        />
-                      )}
-                    </div>
-                  );
-                })}
+              <div className={dayItems.length > 32 ? "timeline editable-timeline long-day" : "timeline editable-timeline"}>
+                {dayItems.map((item, index) => (
+                  <TimelineStop
+                    key={item.id}
+                    item={item}
+                    previous={dayItems[index - 1] ?? null}
+                    last={index === rows.length - 1}
+                    tripId={trip.id}
+                    followers={followers.get(item.id) ?? 0}
+                    isNext={tripDay !== null && day === tripDay && index === currentIndex + 1}
+                    isCurrent={index === currentIndex}
+                    isPast={tripDay !== null && (tripDay > day || (tripDay === day && index < currentIndex))}
+                    actions={actions}
+                  />
+                ))}
               </div>
             )}
             </>
@@ -5643,7 +5032,6 @@ function TimelineScreen({
   const router = useRouter();
   const now = useMinuteClock();
   const tripDay = tripDayAt(trip, now);
-  const ended = tripHasEnded(trip, now);
   const itinerariesByDay = useItinerariesByDay(items);
   const hasAccommodations = items.some((item) => Boolean(item.accommodation_id));
   const completion = useTripCompletionStatus(
@@ -5655,17 +5043,6 @@ function TimelineScreen({
   );
   const [openAccommodationId, setOpenAccommodationId] = useState<string | null>(null);
   const [openAccommodationDay, setOpenAccommodationDay] = useState<number | null>(null);
-  useEffect(
-    () =>
-      setDay(
-        ended
-          ? 1
-          : tripDay !== null && tripDay >= 1
-            ? Math.min(tripDay, trip.total_days)
-            : 1,
-      ),
-    [trip.id, trip.total_days, tripDay, ended, setDay],
-  );
   const swapDay = async (targetDay: number) => {
     const response = await fetch(`/api/trips/${trip.id}/itineraries/swap-days`, {
       method: "POST",
@@ -5696,7 +5073,7 @@ function TimelineScreen({
           else router.push(`/trips/${trip.id}?view=${section}`);
         }}
       />
-      <div className="section-head timeline-heading">
+      <div className="section-head timeline-heading trip-panel-art">
         <TimelineDayPicker
           trip={trip}
           day={day}
@@ -5714,8 +5091,9 @@ function TimelineScreen({
         </div>
       )}
       <SwipeableTimelineDay day={day} totalDays={trip.total_days} setDay={setDay}>
-      {(day) => {
-        const dayItems = itinerariesByDay.get(day) || EMPTY_ITINERARIES;
+      {(day,current) => {
+        const rows = itinerariesByDay.get(day) || EMPTY_ITINERARIES;
+        const dayItems = current ? rows : rows.slice(0,12);
         const currentIndex =
           tripDay === day
             ? dayItems.reduce((found, item, index) => {
@@ -5814,7 +5192,7 @@ function TimelineScreen({
                       )}
                       {item.documents?.length ? (
                         <div className="timeline-card-badges">
-                          <TimelineDocumentBadges tripId={trip.id} documents={item.documents} />
+                          <TimelineExpenseTags tripId={trip.id} documents={item.documents} />
                         </div>
                       ) : null}
                     </div>
@@ -5865,700 +5243,7 @@ function TimelineScreen({
 }
 
 
-export function LegacyPlanExpensesContent({
-  trip,
-  items,
-  openCost,
-}: {
-  trip: Trip;
-  items: Itinerary[];
-  openCost: (item?: Itinerary, index?: number, defaultDay?: number) => void;
-}) {
-  const t = useT();
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [collapsedDays, setCollapsedDays] = useState<Set<number>>(
-    () => new Set(),
-  );
-  const total = items.reduce(
-    (sum, item) =>
-      sum +
-      (item.cost_items || []).reduce(
-        (costSum, cost) => costSum + Number(cost.value || 0),
-        0,
-      ),
-    0,
-  );
-  const categories = Array.from(
-    items
-      .flatMap((item) => item.cost_items || [])
-      .reduce(
-        (map, cost) =>
-          map.set(
-            cost.category || "อื่น ๆ",
-            (map.get(cost.category || "อื่น ๆ") || 0) + Number(cost.value || 0),
-          ),
-        new Map<string, number>(),
-      ),
-  ).sort((a, b) => b[1] - a[1]);
-  const availableDays = Array.from(
-    new Set(items.map((item) => item.day_number)),
-  ).sort((a, b) => a - b);
-  const firstAvailableDay = availableDays[0];
-  const toggleDay = (dayNumber: number) =>
-    setCollapsedDays((current) => {
-      const next = new Set(current);
-      if (next.has(dayNumber)) next.delete(dayNumber);
-      else next.add(dayNumber);
-      return next;
-    });
-  return (
-    <div className="plan-expenses">
-      <div className="toolbar expense-toolbar">
-        <div>
-          <h2 style={{ margin: 0, fontWeight: 500 }}>
-            {t("สรุปค่าใช้จ่ายจากแพลน")}
-          </h2>
-          <p className="page-sub" style={{ margin: 0 }}>
-            {t("ยอดรวมแปลงเป็นเงินบาทด้วยเรตของวันที่บันทึก")}
-          </p>
-        </div>
-        <button
-          type="button"
-          className="primary-btn expense-add-btn"
-          disabled={!firstAvailableDay}
-          title={t(
-            firstAvailableDay ? "เพิ่มค่าใช้จ่าย" : "ต้องเพิ่ม Timeline ก่อน",
-          )}
-          onClick={() =>
-            firstAvailableDay &&
-            openCost(undefined, undefined, firstAvailableDay)
-          }
-        >
-          <Plus size={15} />
-          {t("เพิ่มค่าใช้จ่าย")}
-        </button>
-      </div>
-      <ExpenseCategoryBar t={t}
-        categories={categories}
-        total={total}
-        selectedCategories={selectedCategories}
-        onSelectedCategoriesChange={setSelectedCategories}
-      />
-      <div className="expense-days">
-        {Array.from({ length: trip.total_days }, (_, index) => index + 1).map(
-          (dayNumber) => {
-            const dayItems = items
-              .filter((item) => item.day_number === dayNumber)
-              .sort((a, b) =>
-                (a.start_time || "99:99").localeCompare(
-                  b.start_time || "99:99",
-                ),
-              );
-            const dayTotal = dayItems.reduce(
-              (sum, item) =>
-                sum +
-                (item.cost_items || []).reduce(
-                  (costSum, cost) => costSum + Number(cost.value || 0),
-                  0,
-                ),
-              0,
-            );
-            const count = dayItems.reduce(
-              (sum, item) => sum + (item.cost_items || []).length,
-              0,
-            );
-            const isCollapsed = collapsedDays.has(dayNumber);
-            return (
-              <section
-                className={`expense-day-card ${dayItems.length ? "" : "without-timeline"}`}
-                key={dayNumber}
-              >
-                <div className="expense-day-head">
-                  <div>
-                    <span>DAY {displayTripDay(trip, dayNumber)}</span>
-                    <small>{t(`${count} รายการ`)}</small>
-                  </div>
-                  <div className="expense-day-actions">
-                    <strong>฿{dayTotal.toLocaleString()}</strong>
-                    <button
-                      type="button"
-                      disabled={!dayItems.length}
-                      title={t(
-                        dayItems.length
-                          ? `เพิ่มค่าใช้จ่าย Day ${displayTripDay(trip, dayNumber)}`
-                          : "วันนี้ยังไม่มี Timeline",
-                      )}
-                      aria-label={t(
-                        dayItems.length
-                          ? `เพิ่มค่าใช้จ่าย Day ${displayTripDay(trip, dayNumber)}`
-                          : `Day ${displayTripDay(trip, dayNumber)} ยังไม่มี Timeline`,
-                      )}
-                      onClick={() =>
-                        dayItems.length &&
-                        openCost(undefined, undefined, dayNumber)
-                      }
-                    >
-                      <Plus size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className="expense-day-chevron"
-                      onClick={() => toggleDay(dayNumber)}
-                      aria-label={t(isCollapsed ? "ขยาย" : "ย่อ")}
-                      aria-expanded={!isCollapsed}
-                    >
-                      {isCollapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
-                    </button>
-                  </div>
-                </div>
-                {!isCollapsed && (count === 0 ? (
-                  <p className="expense-day-empty">
-                    {t(
-                      dayItems.length
-                        ? "ยังไม่มีราคาที่กรอกในวันนี้"
-                        : "ยังไม่มี Timeline ในวันนี้",
-                    )}
-                  </p>
-                ) : (
-                  <div className="expense-day-list">
-                    {dayItems.flatMap((item) =>
-                      (item.cost_items || []).map((cost, index) => {
-                        if (selectedCategories.length && !selectedCategories.includes(cost.category || "อื่น ๆ")) return null;
-                        const isBaht = (cost.currency || "THB") === "THB";
-                        const splitLabel = costSplitLabel(cost, trip.traveller_count);
-                        return (
-                          <button
-                            type="button"
-                            className="expense-plan-row"
-                            key={cost.id || `${item.id}-${index}`}
-                            onClick={() => openCost(item, index)}
-                          >
-                            <div>
-                              <strong>{cost.key}</strong>
-                              <small>
-                                {t(cost.category || "อื่น ๆ")} ·{" "}
-                                {item.start_time?.slice(0, 5) || "--:--"} ·{" "}
-                                {item.place_name}
-                              </small>
-                            </div>
-                            <span>
-                              {!isBaht && (
-                                <small>{costSourceLabel(cost)}</small>
-                              )}
-                              <b>
-                                {isBaht ? "" : "≈ "}฿
-                                {Number(cost.value).toLocaleString()}
-                              </b>
-                              {splitLabel ? <small className="expense-row-split">{splitLabel}</small> : null}
-                            </span>
-                          </button>
-                        );
-                      }),
-                    )}
-                  </div>
-                ))}
-              </section>
-            );
-          },
-        )}
-      </div>
-    </div>
-  );
-}
-
-
-function ExpenseCategoryIcon({ category }: { category?: string | null }) {
-  const tone = expenseCategoryTone(category);
-  const Icon =
-    tone === "food"
-      ? Utensils
-      : tone === "transport"
-        ? CarFront
-        : tone === "stay"
-          ? BedDouble
-          : tone === "flight"
-            ? Plane
-            : tone === "activity"
-              ? Ticket
-              : tone === "shopping"
-                ? ShoppingBag
-                : ReceiptText;
-  return (
-    <i className={`expense-category-icon is-${tone}`} style={{ "--expense-icon-color": expenseCategoryColor(category) } as CSSProperties} aria-hidden="true">
-      <Icon size={20} strokeWidth={2.5} />
-    </i>
-  );
-}
-
-function ExpenseSplitSummary({
-  trip,
-  tripTotal,
-}: {
-  trip: Trip;
-  tripTotal: number;
-}) {
-  const t = useT();
-  const tripBudget = Number(trip.budget_thb);
-  const totalBudget = tripBudget;
-  const totalSpent = tripTotal;
-  const remaining = totalBudget - totalSpent;
-  const totalPercent = totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0;
-  return (
-    <section className={`expense-overview ${remaining < 0 ? "is-over-budget" : ""}`}>
-      <div className="expense-overview-stats">
-        <article className="is-budget">
-          <header><WalletCards size={14} /><span>{t("งบหลักรวม")}</span></header>
-          <strong>฿{bahtFormat(totalBudget)}</strong>
-        </article>
-        <article className="is-spent">
-          <header><WalletCards size={14} /><span>{t("ใช้ไปแล้ว")}</span></header>
-          <strong>฿{bahtFormat(totalSpent)}</strong>
-          <small>{totalPercent.toFixed(0)}%</small>
-        </article>
-        <article className="is-remaining">
-          <header><ChartNoAxesColumnIncreasing size={14} /><span>{t(remaining < 0 ? "เกินงบ" : "คงเหลือ")}</span></header>
-          <strong>฿{bahtFormat(Math.abs(remaining))}</strong>
-          <small>{totalBudget > 0 ? Math.abs(100 - totalPercent).toFixed(0) : "0"}%</small>
-        </article>
-      </div>
-    </section>
-  );
-}
-
-
-function ExpenseMemberSummary({
-  costs,
-  members,
-  guests,
-  allocation,
-  budget,
-  today,
-}: {
-  costs: CostItem[];
-  members: TripMember[];
-  guests: ExpenseGuest[];
-  allocation?: BudgetAllocation | null;
-  budget: number;
-  today: string;
-}) {
-  const t = useT();
-  const orderedMembers = ownerLastTripMembers(members);
-  const memberIds = new Set(orderedMembers.map((member) => member.id));
-  const guestIds = new Set(guests.map((guest) => guest.id));
-  const memberGuestIds = guests.filter(guest => guest.participant_type === "member").map(guest => guest.id);
-  const settlement = expenseSettlement(costs.filter(cost=>!isPersonalExpense(cost.category)), orderedMembers.map(member => member.id), guests.map(guest => guest.id), allocation, memberGuestIds,today);
-  const weights = effectiveAllocation(allocation, [...members.map(member => `member:${member.id}`), ...memberGuestIds.map(id => `guest:${id}`)]);
-  const budgets = effectiveAllocation(allocation, Object.keys(weights), Math.max(0, Math.round(budget * 100)));
-  const memberTotals = new Map(
-    orderedMembers.map((member) => [
-      member.id,
-      { trip: 0, shopping: 0 },
-    ]),
-  );
-  const guestTotals = new Map(
-    guests.map((guest) => [guest.id, { trip: 0, shopping: 0 }]),
-  );
-  for (const cost of costs) {
-    if(isExpenseUnpaid(cost,today))continue;
-    const hasExplicitMembers = Array.isArray(cost.splitMemberIds);
-    const selectedMembers = (cost.splitMemberIds || []).filter((id) =>
-      memberIds.has(id),
-    );
-    const selectedGuests = (cost.splitGuestIds || []).filter((id) =>
-      guestIds.has(id),
-    );
-    const participants = hasExplicitMembers
-      ? selectedMembers
-      : orderedMembers.map((member) => member.id);
-    if (!participants.length && !selectedGuests.length) continue;
-    const shares = expenseShares(cost, [...memberIds], [...guestIds], allocation, memberGuestIds);
-    const shopping = isPersonalExpense(cost.category);
-    for (const memberId of memberIds) {
-      const total = memberTotals.get(memberId);
-      if (!total) continue;
-      const share = (shares.get(`member:${memberId}`) || 0) / 100;
-      if (shopping) total.shopping += share;
-      else total.trip += share;
-    }
-    for (const guestId of guestIds) {
-      const total = guestTotals.get(guestId);
-      if (!total) continue;
-      const share = (shares.get(`guest:${guestId}`) || 0) / 100;
-      if (shopping) total.shopping += share;
-      else total.trip += share;
-    }
-  }
-  if (!orderedMembers.length && !guests.length) return null;
-  const rows = [
-    ...orderedMembers.map((member) => ({
-      id: `member:${member.id}`,
-      label: member.display_name || member.email || "-",
-      avatarUrl: member.avatar_url,
-      guest: false,
-      offlineMember: false,
-      total: memberTotals.get(member.id) || { trip: 0, shopping: 0 },
-    })),
-    ...guests.map((guest) => ({
-      id: `guest:${guest.id}`,
-      label: guest.name,
-      avatarUrl: null,
-      guest: true,
-      offlineMember: guest.participant_type === "member",
-      total: guestTotals.get(guest.id) || { trip: 0, shopping: 0 },
-    })),
-  ];
-  return (
-    <details className="expense-member-summary expense-member-disclosure">
-      <summary className="expense-member-summary-head"><h3><UserRound size={18} />{t("สรุปค่าใช้จ่ายแยกตามคน")}</h3><ChevronDown size={17} /></summary>
-      <p className="expense-main-budget-note">ยอดจ่ายแล้ว ส่วนหาร และเคลียร์เงินด้านล่างคิดเฉพาะงบหลัก · Shopping / ของฝากแยกตามผู้รับผิดชอบในแต่ละรายการ</p>
-      {settlement.scheduledCount>0&&<p className="expense-main-budget-note">ไม่รวมค่าที่พักรอชำระ {settlement.scheduledCount} รายการในยอดจ่ายแล้วและยอดเคลียร์เงิน</p>}
-      {settlement.pendingCount > 0 && <p className="expense-member-pending" role="status">ยังสรุปไม่ครบ: {settlement.pendingCount} รายการ (฿{bahtFormat(settlement.pendingAmount / 100)}) ยังไม่ระบุผู้จ่ายหรือผู้หารไม่ครบ ยอดเคลียร์เงินด้านล่างคิดเฉพาะรายการที่ข้อมูลครบแล้ว</p>}
-      <div>
-        {rows.map((row) => {
-          const balance = settlement.rows.get(row.id)!;
-          return (
-            <article key={row.id}>
-              <div className="expense-member-identity">
-              <span
-                className={`expense-member-avatar ${row.guest ? "is-guest" : ""}`}
-                style={
-                  row.avatarUrl
-                    ? { backgroundImage: `url("${row.avatarUrl}")` }
-                    : undefined
-                }
-              >
-                {row.guest ? (
-                  <UserRound size={19} aria-hidden="true" />
-                ) : (
-                  !row.avatarUrl && row.label.charAt(0).toUpperCase()
-                )}
-              </span>
-              <div className="expense-member-copy">
-                <strong>{row.label}</strong>
-                <small>{t(row.guest ? row.offlineMember ? "สมาชิกไม่มีอีเมล · รวมในค่าใช้จ่ายสมาชิก" : "ผู้ร่วมทริปแบบเพิ่มชื่อ" : "รวมที่ต้องรับผิดชอบ")}</small>
-              </div>
-              <div className="expense-member-totals">
-                {allocation && row.id in weights && <span>งบ {weights[row.id] / 100}% <b>฿{bahtFormat(budgets[row.id] / 100)}</b></span>}
-                <span>
-                  {t("ค่าใช้จ่ายทริป")} <b>฿{bahtFormat(row.total.trip)}</b>
-                </span>
-                <span>
-                  {t("Shopping / ของฝาก")} <b>฿{bahtFormat(row.total.shopping)}</b>
-                </span>
-              </div>
-              </div>
-              <div className="expense-member-clearing">
-                <div>
-                  <span>{t("จ่ายแล้ว")} <b>฿{bahtFormat(balance.paid / 100)}</b></span>
-                  <span title={t("ส่วนหารที่สรุปแล้ว")}>{t("ส่วนหาร")} <b>฿{bahtFormat(balance.share / 100)}</b></span>
-                  <span className={balance.balance > 0 ? "is-receivable" : balance.balance < 0 ? "is-payable" : "is-balanced"}>
-                    {t(balance.balance > 0 ? "รับคืน" : balance.balance < 0 ? "จ่ายเพิ่ม" : settlement.pendingCount ? "สุทธิ" : "พอดี")}<b>฿{bahtFormat(Math.abs(balance.balance) / 100)}</b>
-                  </span>
-                </div>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-    </details>
-  );
-}
-
-function PlanExpensesContent({
-  trip,
-  items,
-  openCost,
-}: {
-  trip: Trip;
-  items: Itinerary[];
-  cards: PaymentCard[];
-  openCost: (item?: Itinerary, index?: number, defaultDay?: number) => void;
-}) {
-  const t = useT();
-  const router = useRouter();
-  const paymentToday=useBangkokDate();
-  const [allocation, setAllocation] = useState(trip.budget_allocation);
-  const [personalBudget, setPersonalBudget] = useState(Number(trip.shopping_budget_thb || 0));
-  const [viewerId,setViewerId] = useState(trip.budget_user_id || "");
-  useEffect(()=>{setPersonalBudget(Number(trip.shopping_budget_thb || 0));},[trip.id,trip.shopping_budget_thb]);
-  useEffect(()=>{let active=true;if(trip.budget_user_id){setViewerId(trip.budget_user_id);return;}void getCurrentAccount().then(account=>{if(active)setViewerId(account.id);}).catch(()=>{});return()=>{active=false;};},[trip.id,trip.budget_user_id]);
-  const [budgetSheet, setBudgetSheet] = useState(false);
-  const [budgetToast, setBudgetToast] = useState("");
-  useEffect(() => { setAllocation(trip.budget_allocation); }, [trip.id, trip.budget_allocation]);
-  useEffect(() => { if (!budgetToast) return; const timer = setTimeout(() => setBudgetToast(""), 3500); return () => clearTimeout(timer); }, [budgetToast]);
-  const { guests: expenseGuests, loaded: budgetPeopleLoaded } = useExpenseGuests(trip.id);
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [collapsedDays, setCollapsedDays] = useState<Set<number>>(
-    () => new Set(),
-  );
-  const allCosts = items.flatMap((item) => item.cost_items || []);
-  const budgetMemberIds = trip.members?.length ? trip.members.map(member => member.id) : [trip.owner_id || "owner"];
-  const budgetGuestIds = expenseGuests.filter(guest => guest.participant_type === "member").map(guest => guest.id);
-  const budgetPeople = [...(trip.members || []).map(member => ({ key: `member:${member.id}`, name: member.display_name || member.email || "สมาชิก", avatar: member.avatar_url })), ...expenseGuests.filter(guest => guest.participant_type === "member").map(guest => ({ key: `guest:${guest.id}`, name: guest.name, avatar: null }))];
-  const canSplitBudget = budgetPeopleLoaded && budgetPeople.length > 1;
-  const budgetValue = (cost: CostItem) => memberExpenseValue(cost, budgetMemberIds, budgetGuestIds);
-  const isShopping = (cost: CostItem) => isPersonalExpense(cost.category);
-  const personalValue = (cost: CostItem) => viewerId ? (expenseShares(cost,budgetMemberIds,expenseGuests.map(guest=>guest.id)).get(`member:${viewerId}`)||0)/100 : 0;
-  const tripCosts = allCosts.filter((cost) => !isShopping(cost)&&!isExpenseUnpaid(cost,paymentToday));
-  const scheduledCosts=allCosts.filter(cost=>isExpenseUnpaid(cost,paymentToday));
-  const scheduledTotal=scheduledCosts.reduce((sum,cost)=>sum+budgetValue(cost),0);
-  const shoppingCosts = allCosts.filter(isShopping);
-  const tripTotal = tripCosts.reduce(
-    (sum, cost) => sum + budgetValue(cost),
-    0,
-  );
-  const shoppingTotal = shoppingCosts.filter(cost=>!isSouvenirExpense(cost.category)).reduce((sum,cost)=>sum+personalValue(cost),0);
-  const souvenirTotal = shoppingCosts.filter(cost=>isSouvenirExpense(cost.category)).reduce((sum,cost)=>sum+personalValue(cost),0);
-  const personalSettlement=expenseSettlement(shoppingCosts.filter(cost=>personalValue(cost)>0 || (Array.isArray(cost.paidBy) ? cost.paidBy.some(payer => payer.type==="member"&&payer.id===viewerId) : cost.paidBy?.type==="member"&&cost.paidBy.id===viewerId)),budgetMemberIds,expenseGuests.map(guest=>guest.id));
-  const personalBalance=(personalSettlement.rows.get(`member:${viewerId}`)?.balance||0)/100;
-  const categories = Array.from(
-    tripCosts.reduce(
-      (map, cost) =>
-        map.set(
-          cost.category || "อื่น ๆ",
-          (map.get(cost.category || "อื่น ๆ") || 0) + budgetValue(cost),
-        ),
-      new Map<string, number>(),
-    ),
-  ).sort((a, b) => b[1] - a[1]);
-  const grandTotal = tripTotal;
-  const selectedCategoryTotal = categories
-    .filter(([category]) => selectedCategories.includes(category))
-    .reduce((sum, [, amount]) => sum + amount, 0);
-  const availableDays = Array.from(
-    new Set(items.map((item) => item.day_number)),
-  ).sort((a, b) => a - b);
-  const firstAvailableDay = availableDays[0];
-  const toggleDay = (dayNumber: number) =>
-    setCollapsedDays((current) => {
-      const next = new Set(current);
-      if (next.has(dayNumber)) next.delete(dayNumber);
-      else next.add(dayNumber);
-      return next;
-    });
-  return (
-    <div className="plan-expenses redesigned-plan-expenses">
-      <TripSectionHeading
-        className="expense-page-heading"
-        title={t("ค่าใช้จ่าย")}
-        subtitle={t("ยอดเทียบงบนับสมาชิกบัญชีและสมาชิกไม่มีอีเมล ไม่รวมผู้ร่วมทริปแบบเพิ่มชื่อ")}
-        actions={<>{canSplitBudget && <button type="button" className="trip-section-add budget-allocation-open" aria-label="ตั้งงบรายคน" title="ตั้งงบรายคน" disabled={trip.access_role !== "owner" && trip.access_role !== "admin"} onClick={() => setBudgetSheet(true)}><UserRound size={21}/><span>งบรายคน</span></button>}<button
-          type="button"
-          className="trip-section-add"
-          disabled={!firstAvailableDay}
-          title={t(firstAvailableDay ? "เพิ่มค่าใช้จ่าย" : "ต้องเพิ่ม Timeline ก่อน")}
-          aria-label={t(firstAvailableDay ? "เพิ่มค่าใช้จ่าย" : "ต้องเพิ่ม Timeline ก่อน")}
-          onClick={() => firstAvailableDay && openCost(undefined, undefined, firstAvailableDay)}
-        >
-          <Plus size={21} />
-          <span>{t("เพิ่มค่าใช้จ่าย")}</span>
-        </button></>}
-      />
-      <ExpenseSplitSummary
-        trip={trip}
-        tripTotal={tripTotal}
-      />
-      {scheduledTotal>0&&<p className="expense-scheduled-notice" role="status">ค่าที่พักรอชำระ <b>฿{bahtFormat(scheduledTotal)}</b> · ยังไม่รวมในใช้ไปแล้วหรือยอดเคลียร์เงิน ระบบจะนับเมื่อถึงวันชำระตามเวลาไทย</p>}
-      {viewerId&&<PersonalShoppingSummary tripId={trip.id} budget={personalBudget} shopping={shoppingTotal} souvenirs={souvenirTotal} balance={personalBalance} pending={personalSettlement.pendingCount}
-        onSaved={budget=>{setPersonalBudget(budget);setBudgetToast("บันทึกงบ Shopping ของฉันแล้ว");tripListCache=[{...trip,shopping_budget_thb:String(budget)},...(tripListCache||[]).filter(item=>item.id!==trip.id)];window.dispatchEvent(new CustomEvent("bn-trip:shopping-budget-changed",{detail:{tripId:trip.id,budget}}));router.refresh();}} />}
-      <ExpenseCategoryBar t={t}
-        categories={categories}
-        total={grandTotal}
-        selectedCategories={selectedCategories}
-        onSelectedCategoriesChange={setSelectedCategories}
-      />
-      <ExpenseMemberSummary costs={allCosts} members={trip.members || []} guests={expenseGuests} allocation={allocation} budget={Number(trip.budget_thb)} today={paymentToday} />
-      {budgetSheet && canSplitBudget && <BudgetAllocationSheet tripId={trip.id} saved={allocation} budget={Number(trip.budget_thb)}
-        people={budgetPeople}
-        onClose={() => setBudgetSheet(false)} onSave={value => { setAllocation(value); setBudgetSheet(false); setBudgetToast("บันทึกสัดส่วนและคำนวณค่าใช้จ่ายใหม่แล้ว"); tripListCache = [{ ...trip, budget_allocation: value }, ...(tripListCache || []).filter(item => item.id !== trip.id)]; window.dispatchEvent(new CustomEvent("bn-trip:budget-allocation-changed", { detail: { tripId: trip.id, allocation: value } })); router.refresh(); }} />}
-      {budgetToast && createPortal(<div className="toast toast-success" role="status">{budgetToast}</div>, document.body)}
-      <div className="expense-list-heading">
-        <span><CalendarDays size={18} /></span>
-        <h2>{t("รายการค่าใช้จ่าย")}</h2>
-      </div>
-      <div className="expense-days">
-        {Array.from({ length: trip.total_days }, (_, index) => index + 1).map(
-          (dayNumber) => {
-            const dayItems = items
-              .filter((item) => item.day_number === dayNumber)
-              .sort((a, b) =>
-                (a.start_time || "99:99").localeCompare(
-                  b.start_time || "99:99",
-                ),
-              );
-            const dayCosts = dayItems.flatMap((item) => item.cost_items || []);
-            const visibleDayCosts = selectedCategories.length
-              ? dayCosts.filter(
-                  (cost) => selectedCategories.includes(cost.category || "อื่น ๆ"),
-                )
-              : dayCosts;
-            const dayTripTotal = dayCosts
-              .filter((cost) => !isShopping(cost)&&!isExpenseUnpaid(cost,paymentToday))
-              .reduce((sum, cost) => sum + budgetValue(cost), 0);
-            const dayShoppingTotal = dayCosts
-              .filter(isShopping)
-              .reduce((sum, cost) => sum + personalValue(cost), 0);
-            const selectedDayTotal = visibleDayCosts.reduce(
-              (sum, cost) => sum + (isExpenseUnpaid(cost,paymentToday)?0:isShopping(cost) ? personalValue(cost) : budgetValue(cost)),
-              0,
-            );
-            const count = visibleDayCosts.length;
-            const isCollapsed = collapsedDays.has(dayNumber);
-            const dayGrandTotal = dayTripTotal;
-            return (
-              <section
-                className={`expense-day-card ${dayItems.length ? "" : "without-timeline"} ${isCollapsed ? "is-collapsed" : ""}`}
-                key={dayNumber}
-              >
-                <div className="expense-day-head expense-day-head-interactive"
-                  onClick={(event) => {
-                    // Native controls handle their own action; the rest of the header toggles the day.
-                    if ((event.target as Element).closest("button")) return;
-                    toggleDay(dayNumber);
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="expense-day-toggle"
-                    onClick={() => toggleDay(dayNumber)}
-                    aria-expanded={!isCollapsed}
-                  >
-                    <span>{tripDayLabel(localDate(trip.outbound_departure_at, trip.start_date), dayNumber)}</span>
-                    <small>DAY {displayTripDay(trip, dayNumber)} · {t(`${count} รายการ`)}</small>
-                  </button>
-                  <div className="expense-day-actions">
-                    {selectedCategories.length ? (
-                      <div className="day-split-total is-category-filtered">
-                        <span>
-                          {selectedCategories.map(category => t(category)).join(", ")}{" "}
-                          <strong>฿{bahtFormat(selectedDayTotal)}</strong>
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="day-split-total">
-                        <span>
-                          {t("ส่วนของสมาชิก")}{" "}
-                          <strong>฿{bahtFormat(dayGrandTotal)}</strong>
-                        </span>
-                        <div className="day-member-breakdown">
-                          <span title={t("ค่าใช้จ่ายทริป")} aria-label={`${t("ค่าใช้จ่ายทริป")} ฿${bahtFormat(dayTripTotal)}`}><WalletCards size={12} aria-hidden="true" /><b>฿{bahtFormat(dayTripTotal)}</b></span>
-                          <span title={t("Shopping / ของฝากของฉัน")} aria-label={`${t("Shopping / ของฝากของฉัน")} ฿${bahtFormat(dayShoppingTotal)}`}><ShoppingBag size={12} aria-hidden="true" /><b>฿{bahtFormat(dayShoppingTotal)}</b></span>
-                        </div>
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      disabled={!dayItems.length}
-                      title={t(
-                        dayItems.length
-                          ? `เพิ่มค่าใช้จ่าย Day ${displayTripDay(trip, dayNumber)}`
-                          : "วันนี้ยังไม่มี Timeline",
-                      )}
-                      aria-label={t(
-                        dayItems.length
-                          ? `เพิ่มค่าใช้จ่าย Day ${displayTripDay(trip, dayNumber)}`
-                          : `Day ${displayTripDay(trip, dayNumber)} ยังไม่มี Timeline`,
-                      )}
-                      onClick={() =>
-                        dayItems.length &&
-                        openCost(undefined, undefined, dayNumber)
-                      }
-                    >
-                      <Plus size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className="expense-day-chevron"
-                      onClick={() => toggleDay(dayNumber)}
-                      aria-label={t(isCollapsed ? "ขยาย" : "ย่อ")}
-                      aria-expanded={!isCollapsed}
-                    >
-                      {isCollapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
-                    </button>
-                  </div>
-                </div>
-                {!isCollapsed && (count === 0 ? (
-                  <p className="expense-day-empty">
-                    {t(
-                      selectedCategories.length
-                        ? `${t("วันนี้ไม่มีค่าใช้จ่ายหมวด")} ${selectedCategories.map(category => t(category)).join(", ")}`
-                        : dayItems.length
-                          ? "ยังไม่มีราคาที่กรอกในวันนี้"
-                          : "ยังไม่มี Timeline ในวันนี้",
-                    )}
-                  </p>
-                ) : (
-                  <div className="expense-day-list">
-                    {dayItems.flatMap((item) =>
-                      (item.cost_items || []).map((cost, costIndex) => {
-                        if (
-                          selectedCategories.length > 0 &&
-                          !selectedCategories.includes(cost.category || "อื่น ๆ")
-                        )
-                          return null;
-                        const isBaht = (cost.currency || "THB") === "THB";
-
-                        const splitLabel = costSplitLabel(cost, trip.traveller_count);
-                        return (
-                          <button
-                            type="button"
-                            className="expense-plan-row"
-                            key={cost.id || `${item.id}-${costIndex}`}
-                            onClick={() => openCost(item, costIndex)}
-                          >
-                            <ExpenseCategoryIcon category={cost.category} />
-                            <div className="expense-plan-copy">
-                              <strong>{cost.key}</strong>
-                              <small>
-                                {item.place_name} · {item.start_time?.slice(0, 5) || "--:--"}
-                              </small>
-                              {isExpenseUnpaid(cost,paymentToday)&&<small className="expense-payment-pending">รอชำระ{cost.accommodationPaymentDate?` · ${new Date(`${cost.accommodationPaymentDate}T00:00:00+07:00`).toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"2-digit",timeZone:"Asia/Bangkok"})}`:""}</small>}
-                            </div>
-                            <small className={`expense-category-pill is-${expenseCategoryTone(cost.category)}`}>
-                              {t(cost.category || "อื่น ๆ")}
-                            </small>
-                            <span className="expense-plan-amount">
-                              <b>
-                                {isBaht ? "" : "≈ "}฿{bahtFormat(cost.value)}
-                              </b>
-                              {Math.abs(budgetValue(cost) - Number(cost.value || 0)) > 0.001 && <small>{t("ส่วนสมาชิก")} ฿{bahtFormat(budgetValue(cost))}</small>}
-                              {!isBaht && (
-                                <small>{costSourceLabel(cost)}</small>
-                              )}
-                              {splitLabel ? <small className="expense-row-split">{splitLabel}</small> : null}
-
-                            </span>
-                          </button>
-                        );
-                      }),
-                    )}
-                  </div>
-                ))}
-              </section>
-            );
-          },
-        )}
-      </div>
-      {selectedCategories.length > 0 && typeof document !== "undefined" && createPortal(
-        <button
-          type="button"
-          className="expense-filter-fab"
-          onClick={() => setSelectedCategories([])}
-          title={t("กดเพื่อแสดงทั้งหมด")}
-          aria-label={`${selectedCategories.map(category => t(category)).join(", ")} ฿${bahtFormat(selectedCategoryTotal)} — ${t("กดเพื่อแสดงทั้งหมด")}`}
-        >
-          <span className="expense-filter-fab-copy">
-            <strong>{selectedCategories.map(category => t(category)).join(", ")}</strong>
-            <b>฿{bahtFormat(selectedCategoryTotal)}</b>
-          </span>
-          <X size={16} aria-hidden="true" />
-        </button>,
-        document.body,
-      )}
-    </div>
-  );
-}
-
+const PlanExpensesContent = dynamic(() => import("./trip-expense-list").then(m => m.PlanExpensesContent), { loading: () => <div className="route-progress" role="progressbar" aria-label="กำลังเปิด" /> });
 function ExpensesScreen({
   trip,
   items,
@@ -6619,560 +5304,7 @@ function ExpensesScreen({
   );
 }
 
-function CardSheet({
-  card,
-  close,
-  save,
-  remove,
-}: {
-  card?: PaymentCard;
-  close: () => void;
-  save: (
-    card: PaymentCard | undefined,
-    nickname: string,
-    brand: CardBrand,
-    lastFour: string,
-  ) => Promise<void>;
-  remove: (card: PaymentCard) => Promise<void>;
-}) {
-  const t = useT();
-  const { saving: saveInFlight, guard: guardSave } = useBlockingSubmit();
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const { formRef, checkForChanges } = useFormDirty(card?.id || "new-card");
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.add("sheet-open");
-    return () => root.classList.remove("sheet-open");
-  }, []);
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const nickname = String(form.get("nickname") || "").trim();
-    const brand = String(form.get("brand") || "") as CardBrand;
-    const lastFour = String(form.get("lastFour") || "").trim();
-    if (
-      !nickname ||
-      !["visa", "mastercard", "jcb", "unionpay", "amex"].includes(brand) ||
-      !/^\d{4}$/.test(lastFour)
-    ) {
-      setError(t("ข้อมูลบัตรไม่ถูกต้อง"));
-      return;
-    }
-    setSaving(true);
-    setError("");
-    try {
-      await save(card, nickname, brand, lastFour);
-      close();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("บันทึกไม่สำเร็จ"));
-      setSaving(false);
-    }
-  }
-  return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) close();
-      }}
-    >
-      <BlockingSaveOverlay visible={saveInFlight} />
-      <form
-        ref={formRef}
-        className="modal card-sheet"
-        onChange={checkForChanges}
-        onSubmit={(event) => guardSave(event, submit)}
-      >
-        <div className="modal-head">
-          <h2>{t(card ? "แก้ไขบัตร" : "เพิ่มบัตร")}</h2>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={close}
-            aria-label={t("ยกเลิก")}
-          >
-            <X size={18} />
-          </button>
-        </div>
-        <div className="form-grid">
-          <div className="field">
-            <label>{t("ชื่อบัตร")}</label>
-            <input
-              name="nickname"
-              required
-              maxLength={40}
-              autoComplete="off"
-              defaultValue={card?.nickname || ""}
-              placeholder={t("เช่น KBank Platinum")}
-            />
-          </div>
-          <fieldset className="card-brand-picker">
-            <legend>{t("ประเภทบัตร")}</legend>
-            {(["visa", "mastercard", "jcb", "unionpay", "amex"] as CardBrand[]).map((brand) => (
-              <label key={brand}>
-                <input
-                  type="radio"
-                  name="brand"
-                  value={brand}
-                  required
-                  defaultChecked={(card?.brand || "visa") === brand}
-                />
-                <span>
-                  <CardBrandLogo brand={brand} />
-                  <b>
-                    {brand === "mastercard"
-                      ? "Mastercard"
-                      : brand === "unionpay" ? "UnionPay" : brand.toUpperCase()}
-                  </b>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <div className="field">
-            <label>{t("เลข 4 หลักสุดท้าย")}</label>
-            <div className="card-last-four-input">
-              <span>x-</span>
-              <input
-                name="lastFour"
-                required
-                type="text"
-                inputMode="numeric"
-                autoComplete="off"
-                pattern="[0-9]{4}"
-                maxLength={4}
-                defaultValue={card?.last_four || ""}
-                placeholder="4323"
-              />
-            </div>
-          </div>
-          <p className="card-security-note">
-            {t(
-              card
-                ? "แก้ไขเลขท้ายบัตรได้ โดยข้อมูลการชำระเงินเดิมจะไม่เปลี่ยน"
-                : "บันทึกเฉพาะชื่อเรียกและเลข 4 หลักท้าย ไม่เก็บเลขบัตรเต็ม",
-            )}
-          </p>
-        </div>
-        <div className="modal-submit-actions">
-          <button className="primary-btn" disabled={saving}>
-            {t(saving ? "กำลังบันทึกบัตร…" : "บันทึกบัตร")}
-          </button>
-          {card && (
-            <button
-              type="button"
-              className="delete-record-btn"
-              onClick={() => setConfirmDelete(true)}
-              disabled={saving}
-              aria-label={t("ลบบัตรนี้")}
-              title={t("ลบบัตรนี้")}
-            >
-              <Trash2 size={18} />
-            </button>
-          )}
-        </div>
-      </form>
-      {error && <FormErrorDialog title={t("ตรวจสอบข้อมูลบัตร")} description={error} onClose={() => setError("")} />}
-      {confirmDelete && card && (
-        <ConfirmDialog
-          confirmation={{
-            title: `ลบ “${card.nickname} · x-${card.last_four}”?`,
-            description: "บัตรจะถูกนำออกจากตัวเลือกช่องทางชำระ",
-            confirmLabel: "ลบบัตรนี้",
-            onConfirm: async () => {
-              await remove(card);
-              close();
-            },
-          }}
-          close={() => setConfirmDelete(false)}
-        />
-      )}
-    </div>
-  );
-}
-
-function SettingsGlass({ children, dragging = false }: { children: ReactNode; dragging?: boolean }) {
-  return (
-    <LiquiGlass
-      className="settings-liquid-glass"
-      contentClassName="settings-liquid-glass-content"
-      material={dragging ? "clear" : "auto"}
-      radius={20}
-      blur={1.5}
-      refraction={58}
-      bezel={14}
-    >
-      {children}
-    </LiquiGlass>
-  );
-}
-
-function ProfileSettingsCard({
-  profile,
-  save,
-  saveAvatar,
-  lang,
-  storageAdmin = false,
-}: {
-  profile: AccountProfile | null;
-  save: (name: string) => Promise<void>;
-  saveAvatar: (file: File) => Promise<void>;
-  lang: Lang;
-  storageAdmin?: boolean;
-}) {
-  const t = (value: string) => (lang === "EN" ? translateUiText(value) : value);
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(profile?.display_name || "");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    const frame = requestAnimationFrame(() =>
-      setName(profile?.display_name || ""),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [profile?.display_name]);
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-    try {
-      await save(name.trim());
-      setEditing(false);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : t("บันทึกไม่สำเร็จ"));
-    } finally {
-      setSaving(false);
-    }
-  }
-  function cancel() {
-    setName(profile?.display_name || "");
-    setError("");
-    setEditing(false);
-  }
-  return (
-    <SettingsGlass>
-    <article className="card account-settings-card">
-      <ProfileAvatarEditor save={saveAvatar} imageUrl={profile?.avatar_url}><AccountAvatar profile={profile} size="large" /></ProfileAvatarEditor>
-      <div className="account-settings-copy">
-        <form className="account-name-editor" onSubmit={submit}>
-          {editing ? <input aria-label={t("ชื่อที่แสดง")} value={name} disabled={saving} onChange={event => setName(event.target.value)} minLength={2} maxLength={120} autoFocus required /> : <strong className="account-name-display" title={name}>{name || t("กำลังโหลด…")}</strong>}
-          <div className="account-name-row">
-            {editing ? <>
-              <button className="account-name-save" aria-label={t(saving ? "กำลังบันทึก…" : "บันทึก")} disabled={saving || !name.trim()}><Check size={18} /></button>
-              <button type="button" className="account-name-cancel" aria-label={t("ยกเลิก")} onClick={cancel} disabled={saving}><X size={18} /></button>
-            </> : <>
-              <button key="edit" type="button" disabled={!profile} onClick={(event) => { event.preventDefault(); setEditing(true); }} aria-label={t("แก้ไขชื่อที่แสดง")}><Pencil size={22} /></button>
-              {storageAdmin && <Link className="storage-toggle" href="/settings/system" aria-label={t("ภาพรวมระบบ")} title={t("ภาพรวมระบบ")}><Gem size={22} /></Link>}
-            </>}
-          </div>
-        </form>
-        <small>{profile?.email || ""}</small>
-        {error && <p className="login-error">{error}</p>}
-      </div>
-    </article>
-    </SettingsGlass>
-  );
-}
-
-
-function SettingsContent({
-  dark,
-  toggleTheme,
-  lang,
-  logout,
-  cards,
-  saveCard,
-  deleteCard,
-  reorderCards,
-  clearAllOfflineDocuments,
-}: {
-  dark: boolean;
-  toggleTheme: () => void;
-  lang: Lang;
-  logout: () => void;
-  cards: PaymentCard[];
-  saveCard: (
-    card: PaymentCard | undefined,
-    nickname: string,
-    brand: CardBrand,
-    lastFour: string,
-  ) => Promise<void>;
-  deleteCard: (card: PaymentCard) => Promise<void>;
-  reorderCards: (cards: PaymentCard[]) => Promise<void>;
-  clearAllOfflineDocuments: () => void;
-}) {
-  const t = (value: string) => (lang === "EN" ? translateUiText(value) : value);
-  const [cardSheet, setCardSheet] = useState<{ card?: PaymentCard } | null>(
-    null,
-  );
-  const [cardsExpanded, setCardsExpanded] = useState(false);
-  const cardDrag = useCardReorder(cards, reorderCards);
-  const savingOrder = cardDrag.saving;
-  const orderedCards = cardDrag.ordered;
-  const visibleCards =
-    cardsExpanded || cardDrag.selectedId ? orderedCards : orderedCards.slice(0, 4);
-  const draggedCard = cards.find(card => card.id === cardDrag.drag?.id);
-  return (
-    <div className="screen">
-      <div className="settings-list">
-        <SettingsGlass>
-        <article className="card">
-          <div className="setting-row">
-            <div className="setting-label">
-              <span className={`stat-icon settings-feature-icon settings-theme-icon ${dark ? "is-dark" : "is-light"}`}>
-                {dark ? <Moon size={26} /> : <Sun size={26} />}
-              </span>
-              <div>
-                <strong>{t("ธีมการแสดงผล")}</strong>
-                <small>{t("สลับ Light / Dark mode")}</small>
-              </div>
-            </div>
-            <div
-              className="segmented theme-segmented"
-              role="group"
-              aria-label={t("เปลี่ยนธีม")}
-            >
-              <button
-                type="button"
-                className={!dark ? "active" : ""}
-                onClick={() => dark && toggleTheme()}
-                aria-label={lang === "EN" ? "Light mode" : "โหมดสว่าง"}
-                title={lang === "EN" ? "Light mode" : "โหมดสว่าง"}
-                aria-pressed={!dark}
-              >
-                <Sun size={26} />
-              </button>
-              <button
-                type="button"
-                className={dark ? "active" : ""}
-                onClick={() => !dark && toggleTheme()}
-                aria-label={lang === "EN" ? "Dark mode" : "โหมดมืด"}
-                title={lang === "EN" ? "Dark mode" : "โหมดมืด"}
-                aria-pressed={dark}
-              >
-                <Moon size={26} />
-              </button>
-            </div>
-          </div>
-        </article>
-        </SettingsGlass>
-        <SettingsGlass>
-        <a className="card master-settings-link" href="/settings/checklists?returnTo=%2Fsettings">
-          <div className="setting-label">
-            <span className="stat-icon settings-feature-icon settings-checklist-icon">
-              <ClipboardList size={26} />
-            </span>
-            <div>
-              <strong>{t("Master Checklist")}</strong>
-              <small>{t("จัดหมวดหมู่และรายการสำหรับใช้ซ้ำในทุกทริป")}</small>
-            </div>
-          </div>
-          <ChevronRight size={18} />
-        </a>
-        </SettingsGlass>
-        <SettingsGlass dragging={Boolean(cardDrag.drag)}>
-        <article className="card payment-settings-card">
-          <div className="section-head">
-            <div>
-              <h2 className="saved-cards-title">{t("บัตรที่บันทึกไว้")} <span>({cards.length} {lang === "EN" ? "cards" : "บัตร"})</span></h2>
-            </div>
-            <div className="card-section-actions">
-              <button
-                type="button"
-                className="text-btn card-add-btn"
-                onClick={() => setCardSheet({})}
-              >
-                <Plus size={14} />
-                {t("เพิ่มบัตร")}
-              </button>
-            </div>
-          </div>
-          {cards.length > 1 && <small className="saved-card-drag-hint" role="status">{t(cardDrag.message || "กดค้างที่ไอคอน แล้วลากเพื่อเรียงบัตร")}</small>}
-          {cardDrag.selectedId && !cardDrag.drag && <button className="text-btn card-move-cancel" type="button" onClick={cardDrag.cancel}>{t("ยกเลิกการย้าย")}</button>}
-          {cards.length > 0 && (
-            <div
-              ref={cardDrag.gridRef}
-              className={`saved-card-list ${cards.length > 1 ? "two-columns" : ""} ${cardDrag.drag ? "is-dragging" : ""}`}
-            >
-              {visibleCards.map((card) => (
-                <div
-                  className={`saved-card-row ${cardDrag.selectedId === card.id ? cardDrag.drag ? "is-drag-placeholder" : "is-move-source" : ""}`}
-                  style={cardDrag.rowStyle(card.id)}
-                  key={card.id}
-                  data-card-id={card.id}
-                >
-                  <button
-                    type="button"
-                    className="saved-card-main"
-                    onClick={() => { if(cardDrag.canClick()) { if(cardDrag.selectedId)cardDrag.place(card.id);else setCardSheet({ card }); } }}
-                    disabled={savingOrder}
-                    aria-label={`${t(cardDrag.selectedId ? "ย้ายมาที่บัตร" : "แก้ไขบัตร")} ${card.nickname}`}
-                  >
-                    <CardBrandLogo brand={card.brand} className="saved-card-icon" />
-                    <span><strong>{card.nickname}</strong>
-                    <small>
-                      x-{card.last_four}
-                    </small></span>
-                  </button>
-                  {cards.length > 1 && (
-                    <button type="button" className="saved-card-drag-handle" disabled={savingOrder}
-                      aria-label={`${t("กดค้างเพื่อย้ายบัตร")} ${card.nickname}`} aria-pressed={cardDrag.selectedId === card.id}
-                      title={t("กดค้างแล้วลากเพื่อย้ายบัตร")}
-                      onPointerDown={event=>cardDrag.pointerDown(event,card.id)}
-                      onClick={event=>{event.preventDefault();if(event.detail===0&&cardDrag.canClick())cardDrag.select(card.id)}} onContextMenu={event=>event.preventDefault()}><GripVertical size={18}/></button>
-                  )}
-                </div>
-              ))}
-              {cards.length > 4 && !cardDrag.selectedId && (
-                <button
-                  type="button"
-                  className="saved-card-expand"
-                  onClick={() => setCardsExpanded((value) => !value)}
-                  aria-expanded={cardsExpanded}
-                >
-                  {cardsExpanded ? (
-                    <ChevronUp size={15} />
-                  ) : (
-                    <ChevronDown size={15} />
-                  )}
-                  <span>{t(cardsExpanded ? "ซ่อน" : "ดูทั้งหมด")}</span>
-                </button>
-              )}
-            </div>
-          )}
-        </article>
-        </SettingsGlass>
-        {cardDrag.drag && draggedCard && createPortal(<div ref={cardDrag.ghostRef} className="saved-card-drag-ghost" aria-hidden="true" style={{left:0,top:0,width:cardDrag.drag.width,height:cardDrag.drag.height,transform:`translate3d(${cardDrag.drag.x}px,${cardDrag.drag.y}px,0)`}}>
-          <CardBrandLogo brand={draggedCard.brand} className="saved-card-icon" /><span><strong>{draggedCard.nickname}</strong><small>x-{draggedCard.last_four}</small></span><GripVertical size={18}/>
-        </div>,document.body)}
-        <SettingsGlass>
-        <TripImportSettings onImported={() => { tripListCache = null; dashboardSnapshotCache = null; }} />
-        </SettingsGlass>
-        <SettingsGlass>
-        <article className="card offline-documents-setting">
-          <div className="setting-row">
-            <div className="setting-label">
-              <span className="stat-icon settings-feature-icon settings-documents-icon">
-                <FolderOpen size={26} />
-              </span>
-              <div>
-                <strong>{t("เอกสารออฟไลน์")}</strong>
-                <OfflineDocumentUsage english={lang === "EN"} />
-                <small>
-                  {t("ลบเอกสารที่ดาวน์โหลดไว้จากทุกทริปบนอุปกรณ์นี้")}
-                </small>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="settings-clear-offline-btn"
-              onClick={clearAllOfflineDocuments}
-            >
-              {t("เคลียร์ทั้งหมด")}
-            </button>
-          </div>
-        </article>
-        </SettingsGlass>
-        <SettingsGlass>
-        <article className="card logout-setting">
-          <div className="setting-row">
-            <div className="setting-label">
-              <span className="stat-icon settings-feature-icon settings-logout-icon">
-                <LogOut size={26} />
-              </span>
-              <div>
-                <strong>{t("ออกจากระบบ")}</strong>
-                <small>{t("ออกจากบัญชีบนอุปกรณ์นี้")}</small>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="settings-logout-btn"
-              onClick={logout}
-            >
-              {t("ออกจากระบบ")}
-            </button>
-          </div>
-        </article>
-        </SettingsGlass>
-      </div>
-      {cardSheet && (
-        <CardSheet
-          card={cardSheet.card}
-          close={() => setCardSheet(null)}
-          save={saveCard}
-          remove={deleteCard}
-        />
-      )}
-    </div>
-  );
-}
-
-function SettingsScreen(
-  props: Parameters<typeof SettingsContent>[0] & {
-    notify: (message: string) => void;
-    demo?: boolean;
-    demoAction?: () => void;
-    storageAdmin?: boolean;
-  },
-) {
-  const t = (value: string) =>
-    props.lang === "EN" ? translateUiText(value) : value;
-  const [profile, setProfile] = useState<AccountProfile | null>(null);
-  useEffect(() => {
-    let active = true;
-    getCurrentAccount()
-      .then((data) => {
-        if (active) setProfile(data);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-  async function saveProfile(displayName: string) {
-    if (props.demo) {
-      props.demoAction?.();
-      return;
-    }
-    const response = await fetch("/api/me", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ displayName }),
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || t("บันทึกไม่สำเร็จ"));
-    updateCurrentAccount(data);
-    setProfile(data);
-    props.notify(t("บันทึกชื่อเรียบร้อยแล้ว"));
-  }
-  async function saveAvatar(file: File) {
-    if (props.demo) { props.demoAction?.(); throw new Error("กรุณาเข้าสู่ระบบเพื่อเปลี่ยนรูปโปรไฟล์"); }
-    const form = new FormData(); form.set("file", file);
-    const response = await fetch("/api/me/avatar", { method: "POST", body: form });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "บันทึกรูปไม่สำเร็จ");
-    updateCurrentAccount(data);
-    setProfile(data);
-    props.notify(t("เปลี่ยนรูปโปรไฟล์เรียบร้อยแล้ว"));
-  }
-  return (
-    <div className="settings-page-wrapper">
-      <div className="screen settings-account-intro">
-        <PageIntro title={t("ตั้งค่า")} subtitle={t("ค่าของบัญชีและอุปกรณ์นี้")} />
-        <ProfileSettingsCard
-          profile={profile}
-          save={saveProfile}
-          saveAvatar={saveAvatar}
-          lang={props.lang}
-          storageAdmin={props.storageAdmin}
-        />
-      </div>
-      <SettingsContent {...props} />
-    </div>
-  );
-}
-
+const SettingsScreen = dynamic(() => import("./account-settings").then(m => m.SettingsScreen), { loading: () => <div className="route-progress" role="progressbar" aria-label="กำลังเปิด" /> });
 export function ConfirmDialog({
   confirmation,
   close,
@@ -7182,10 +5314,6 @@ export function ConfirmDialog({
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    document.documentElement.classList.add("confirm-open");
-    return () => document.documentElement.classList.remove("confirm-open");
-  }, []);
   const confirm = async () => {
     setBusy(true);
     try {
@@ -7197,48 +5325,19 @@ export function ConfirmDialog({
   };
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div
-      className="confirm-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) close();
-      }}
-    >
-      <div
-        className="confirm-dialog"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="confirm-title"
-      >
-        <span className="confirm-icon">
-          <AlertTriangle size={22} />
-        </span>
-        <h2 id="confirm-title">{t(confirmation.title)}</h2>
-        <p>{t(confirmation.description)}</p>
-        <div className="confirm-actions">
-          <button
-            type="button"
-            className="confirm-cancel"
-            onClick={close}
-            disabled={busy}
-          >
-            {t("ยกเลิก")}
-          </button>
-          <button
-            type="button"
-            className="confirm-delete"
-            onClick={confirm}
-            disabled={busy}
-          >
-            {t(
-              busy
-                ? confirmation.busyLabel || "กำลังลบ…"
-                : confirmation.confirmLabel || "ยืนยันการลบ",
-            )}
-          </button>
-        </div>
-      </div>
-    </div>,
+    <DecisionDialog
+      heading={t(confirmation.title)}
+      description={t(confirmation.description)}
+      icon={<AlertTriangle size={22} />}
+      titleId="confirm-title"
+      cancelLabel={t("ยกเลิก")}
+      onCancel={close}
+      confirmLabel={t(
+        busy ? confirmation.busyLabel || "กำลังลบ…" : confirmation.confirmLabel || "ยืนยันการลบ",
+      )}
+      onConfirm={confirm}
+      disabled={busy}
+    />,
     document.body,
   );
 }
@@ -7246,6 +5345,8 @@ export function ConfirmDialog({
 export function TripCoverPicker({ value, onChange }: { value: CoverDraft[]; onChange: (value: CoverDraft[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const editing = useRef<number | null>(null);
+  const [selection, select] = useState(0);
+  const active = Math.min(selection, value.length - 1);
   const [previews, setPreviews] = useState<string[]>([]);
   const [viewing, setViewing] = useState<string | null>(null);
   useEffect(() => {
@@ -7258,25 +5359,38 @@ export function TripCoverPicker({ value, onChange }: { value: CoverDraft[]; onCh
     if (input.current) { input.current.value = ""; input.current.click(); }
   }
   return <div className="trip-cover-picker">
-    <div className="trip-cover-picker-label"><strong>รูปปกทริป</strong><small>{value.length}/4 รูป · รูปแรกเป็นรูปหลัก</small></div>
+    <div className="trip-cover-picker-label"><strong>รูปปกทริป 16:9</strong><small>{value.length}/4 รูป · รูปแรกเป็นรูปหลัก</small></div>
     <div className="trip-cover-picker-thumbnails">
-      {value.map((_, index) => <div className="trip-cover-picker-item" key={index}>
-        <div className="trip-cover-picker-frame">
-        <button type="button" className="trip-cover-picker-image" onClick={() => setViewing(previews[index] || null)} aria-label={`ดูรูปปกที่ ${index + 1}`}>
-          {previews[index] && <Image src={previews[index]} alt={`รูปปกที่ ${index + 1}`} fill sizes="100px" unoptimized />}
+      {value.map((_, index) => (
+        <button key={index} type="button" className="trip-cover-picker-image" aria-pressed={active === index}
+          onClick={() => select(index)} aria-label={`เลือกรูปปกที่ ${index + 1}`}>
+          {previews[index] && <span className="cover-frame"><Image src={previews[index]} alt="" fill sizes="100px" unoptimized /></span>}
           <span>{index + 1}</span>
         </button>
-        <button className="trip-cover-picker-delete" type="button" aria-label={`ลบรูปปกที่ ${index + 1}`} onClick={() => onChange(value.filter((_, position) => position !== index))}><X size={15} /></button>
-          <button className="trip-cover-picker-replace" type="button" aria-label={`เปลี่ยนรูปปกที่ ${index + 1}`} onClick={() => choose(index)}><Pencil size={13} /></button>
-        </div>
-        {index > 0 && <button className="trip-cover-picker-first" type="button" onClick={() => onChange([value[index], ...value.filter((_, position) => position !== index)])}>ใช้เป็นรูปแรก</button>}
-      </div>)}
-      {value.length < 4 && <button type="button" className="trip-cover-picker-add" onClick={() => choose(null)}><Plus size={24} /><span>เพิ่มรูป</span></button>}
+      ))}
+      {Array.from({length: Math.max(0,4-value.length)}, (_,slot) =>
+        <button key={"slot"+slot} type="button" aria-label={`เพิ่มรูปปกที่ ${value.length+slot+1}`}
+          disabled={slot !== 0} className="trip-cover-picker-add" onClick={() => choose(null)}>
+          {slot ? value.length+slot+1 : <Plus size={20} />}
+        </button>
+      )}
     </div>
+    {active >= 0 && <div className="trip-cover-tools">
+      <button className="trip-cover-picker-first" type="button" disabled={!active} onClick={() => {
+        onChange([value[active], ...value.filter((_, i) => i !== active)]);
+        select(0);
+      }}>{active ? "ตั้งเป็นรูปหลัก" : "รูปหลัก"}</button>
+      <button type="button" onClick={() => setViewing(previews[active] || null)} aria-label={`ดูรูปปกที่ ${active + 1}`}><Search size={19} /></button>
+      <EditButton className="trip-cover-picker-replace" type="button" aria-label={`เปลี่ยนรูปปกที่ ${active + 1}`} onClick={() => choose(active)} />
+      <CompactDeleteButton className="trip-cover-picker-delete" type="button" aria-label={`ลบรูปปกที่ ${active + 1}`} onClick={() => {
+        onChange(value.filter((_, i) => i !== active));
+        select(Math.max(0, active - 1));
+      }} />
+    </div>}
     {viewing && <AttachmentPreviewOverlay preview={{ url: viewing, title: "รูปปกทริป", mimeType: "image/jpeg" }} onClose={() => setViewing(null)} closeLabel="ปิดรูป" />}
     <CoverImagePicker headless fileInputRef={input} onChange={(file) => {
       if (!file) return;
-      if (editing.current === null) { if (value.length < 4) onChange([...value, file]); }
+      if (editing.current === null) { if (value.length < 4) { select(value.length); onChange([...value, file]); } }
       else onChange(value.map((entry, index) => index === editing.current ? file : entry));
     }} />
   </div>;
@@ -7570,28 +5684,15 @@ export function CoverImagePicker({
     onChange(null);
   }
   const cropEditor = cropping ? (
-    <div
-      className="crop-editor"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t(portrait ? "ครอบรูปแพลนรวม" : square ? "ครอบรูปสถานที่" : "ครอบรูปหน้าปก")}
-    >
-      <header>
-        <button type="button" onClick={cancelCrop} aria-label={t("ยกเลิก")}>
-          <X size={20} />
-        </button>
-        <div>
-          <strong>{t(portrait ? "ครอบรูปแพลนรวม" : square ? "ครอบรูปสถานที่" : "ครอบรูปหน้าปก")}</strong>
-          <small>{t("ลากด้วยหนึ่งนิ้ว · จีบเข้า–ออกด้วยสองนิ้ว")}</small>
-        </div>
-        <span />
-      </header>
+    <CropEditor title={t(portrait ? "ครอบรูปแพลนรวม" : square ? "ครอบรูปสถานที่" : "ครอบรูปหน้าปก")}
+      cancelLabel={t("ยกเลิก")} hint={t("ลากด้วยหนึ่งนิ้ว · จีบเข้า–ออกด้วยสองนิ้ว")}
+      applyLabel={t("ยืนยันและกลับไปบันทึก")} error={error} onClose={cancelCrop} onApply={applyCrop}>
       <main className={cover ? "trip-crop-main" : undefined}>
         {cover && <div className="trip-crop-guide-controls">
           <button type="button" aria-pressed={showCoverGuide} onClick={() => setShowCoverGuide((value) => !value)}>{showCoverGuide ? "ซ่อนตัวอย่างปกมือถือ" : "แสดงตัวอย่างปกมือถือ"}</button>
-          <small>ข้อมูลตัวอย่างไม่ติดในรูปที่บันทึก · ลากและจีบเพื่อจัดรูป</small>
+          <small>ข้อมูลตัวอย่างไม่ติดในรูปที่บันทึก · ลากและจีบเพื่อจัดรูป 16:9</small>
         </div>}
-        <div className={`fixed-crop-frame ${square ? "is-square" : portrait ? "is-portrait" : ""}${cover && showCoverGuide ? " has-mobile-cover-guide" : ""}`}>
+        <div className={`fixed-crop-frame ${square ? "is-square" : portrait ? "is-portrait" : ""}${cover ? " has-mobile-cover-guide" : ""}`}>
           <canvas
             ref={canvasRef}
             onPointerDown={startMove}
@@ -7602,14 +5703,13 @@ export function CoverImagePicker({
           {cover && showCoverGuide ? <div className="trip-crop-guide" aria-hidden="true">
             <div className="trip-crop-guide-nav"><i><ChevronLeft size={21} /></i><div className="trip-crop-guide-actions"><i className="trip-crop-guide-favorite"><Heart size={20} fill="currentColor" /></i><i><UserPlus size={20} /></i><i><Pencil size={20} /></i></div></div>
             <div className="trip-crop-guide-copy">
-              <TripCountdownBadge label="อีก 105 วัน" />
-              <strong>ทดสอบชื่อทริปยาวสองบรรทัด เพื่อทดสอบการแสดงรูป</strong>
+              <TripCountdownBadge label="อีก 25 วัน" />
+              <strong>Tokyo Holiday</strong>
               <div><CountryFlagImage code="JP" label="ญี่ปุ่น" className="trip-crop-guide-flag" /> โตเกียว, ญี่ปุ่น</div>
-              <small>19 ก.ย. 69 - 2 ต.ค. 69 (14 วัน)</small>
+              <small>19 ก.ย. 69 - 25 ก.ย. 69 (7 วัน)</small>
             </div>
             <div className="trip-crop-guide-members">
-              <span className="trip-crop-guide-rating"><Star size={14} fill="#ffd166" color="#ffd166" /> 3.9 <small>(2)</small></span>
-              <div className="trip-crop-guide-avatars"><span><UserRound size={24} /></span><span><UserRound size={24} /></span></div>
+              <div className="trip-crop-guide-avatars"><span><AnimalAvatar id="a" /></span><span><AnimalAvatar id="b" /></span></div>
             </div>
             <div className="trip-crop-guide-dots"><span /><span className="active" /><span /><span /></div>
           </div> : <><span className="crop-gesture-hint">
@@ -7618,14 +5718,7 @@ export function CoverImagePicker({
           <span className="crop-ratio">{square ? "1 : 1" : portrait ? "9 : 16" : "16 : 9"}</span></>}
         </div>
       </main>
-      <footer>
-        {error && <p className="cover-error" role="alert">{error}</p>}
-        <button type="button" className="crop-apply" onClick={applyCrop}>
-          <CheckCircle2 size={18} />
-          {t("ยืนยันและกลับไปบันทึก")}
-        </button>
-      </footer>
-    </div>
+    </CropEditor>
   ) : null;
   return (
     <div className={`cover-picker ${square ? "square-picker" : portrait ? "portrait-picker" : ""}`}>
@@ -7697,14 +5790,7 @@ export function CoverImagePicker({
         </div>
       )}
       {removable && preview && !cropping && (
-        <button
-          type="button"
-          className="cover-picker-remove"
-          onClick={removeImage}
-          aria-label={t(portrait ? "ลบรูปแพลนรวม" : "ลบรูปสถานที่")}
-        >
-          <Trash2 size={16} />
-        </button>
+        <CompactDeleteButton type="button" className="cover-picker-remove" onClick={removeImage} aria-label={t(portrait ? "ลบรูปแพลนรวม" : "ลบรูปสถานที่")} />
       )}
       {cropEditor && createPortal(cropEditor, document.body)}
       {previewOpen && preview && (
@@ -7723,1108 +5809,12 @@ export function CoverImagePicker({
   );
 }
 
-function ReviewMemberAvatar({ item }: { item: TripReview }) {
-  const label = (item.display_name || item.email || "?").trim();
-  return (
-    <span
-      className={`review-member-avatar ${item.role === "owner" ? "is-owner" : ""}`}
-      style={item.avatar_url ? { backgroundImage: `url("${item.avatar_url}")` } : undefined}
-      aria-label={label}
-    >
-      {!item.avatar_url && label.charAt(0).toUpperCase()}
-    </span>
-  );
+const ReviewsSheet = dynamic(() => import("./trip-reviews").then(m => m.ReviewsSheet), { loading: () => <div className="route-progress" role="progressbar" aria-label="กำลังเปิด" /> });
+const CollaboratorsSheet = dynamic(() => import("./trip-collaborators").then(m => m.CollaboratorsSheet), { loading: () => <div className="route-progress" role="progressbar" aria-label="กำลังเปิด" /> });
+function costDraftId(modal: Extract<Modal,{type:"cost"}>){
+  return [modal.item?.id||"new",modal.costIndex??"new"].join(":");
 }
-
-function ReviewStars({ value, editable = false, onChange }: { value: number; editable?: boolean; onChange?: (value: number) => void }) {
-  return (
-    <span className={`review-stars ${editable ? "is-editable" : ""}`} aria-label={`${value.toFixed(1)} / 5`}>
-      {Array.from({ length: 5 }, (_, index) => index + 1).map((star) => (
-        <button
-          type="button"
-          key={star}
-          disabled={!editable}
-          onClick={() => onChange?.(star)}
-          aria-label={`${star} ดาว`}
-        >
-          <span className="review-star-glyph">
-            <Star size={21} />
-            <span
-              style={{
-                width: `${Math.max(0, Math.min(1, value - (star - 1))) * 100}%`,
-              }}
-            >
-              <Star size={21} fill="currentColor" />
-            </span>
-          </span>
-        </button>
-      ))}
-    </span>
-  );
-}
-
-function ReviewRatingInput({
-  value,
-  onChange,
-}: {
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  const normalize = (next: number) =>
-    Math.round(Math.max(1, Math.min(5, next)) * 10) / 10;
-  const selected = value >= 1 && value <= 5;
-  const current = selected ? value : 1;
-  return (
-    <div className="review-rating-input">
-      <div className="review-rating-value">
-        <button
-          type="button"
-          onClick={() => onChange(normalize(selected ? value - 0.1 : 1))}
-          disabled={selected && value <= 1}
-          aria-label="ลดคะแนน 0.1"
-        >
-          <Minus size={17} />
-        </button>
-        <output aria-live="polite">
-          <strong>{selected ? value.toFixed(1) : "—"}</strong>
-          <small>/ 5.0</small>
-        </output>
-        <button
-          type="button"
-          onClick={() => onChange(normalize(selected ? value + 0.1 : 1))}
-          disabled={selected && value >= 5}
-          aria-label="เพิ่มคะแนน 0.1"
-        >
-          <Plus size={17} />
-        </button>
-      </div>
-      <input
-        type="range"
-        min="1"
-        max="5"
-        step="0.1"
-        value={current}
-        onChange={(event) => onChange(normalize(Number(event.target.value)))}
-        aria-label="คะแนนรีวิว 1.0 ถึง 5.0"
-        aria-valuetext={selected ? `${value.toFixed(1)} จาก 5` : "ยังไม่ได้เลือกคะแนน"}
-      />
-      <div className="review-rating-scale" aria-hidden="true">
-        <span>1.0</span>
-        <span>ปรับครั้งละ 0.1</span>
-        <span>5.0</span>
-      </div>
-    </div>
-  );
-}
-
-function ReviewsSheet({
-  trip,
-  close,
-  notify,
-  onSaved,
-  loginRequired,
-}: {
-  trip: Trip;
-  close: () => void;
-  notify: (message: string) => void;
-  onSaved: (average: number, count: number) => void;
-  loginRequired: () => void;
-}) {
-  const t = useT();
-  const [items, setItems] = useState<TripReview[]>([]);
-  const [average, setAverage] = useState(0);
-  const [count, setCount] = useState(0);
-  const [rating, setRating] = useState(0);
-  const [review, setReview] = useState("");
-  const [originalRating, setOriginalRating] = useState(0);
-  const [originalReview, setOriginalReview] = useState("");
-  const [editingOwnReview, setEditingOwnReview] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.add("sheet-open");
-    return () => root.classList.remove("sheet-open");
-  }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch(`/api/trips/${trip.id}/reviews`, { signal: controller.signal })
-      .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error);
-        const rows = Array.isArray(data.items) ? data.items : [];
-        setItems(rows);
-        setAverage(Number(data.average || 0));
-        setCount(Number(data.count || 0));
-        const own = rows.find((item: TripReview) => item.is_current_user);
-        const savedRating = own?.rating ? Number(own.rating) : 0;
-        const savedReview = own?.review || "";
-        setRating(savedRating);
-        setReview(savedReview);
-        setOriginalRating(savedRating);
-        setOriginalReview(savedReview);
-        setEditingOwnReview(!hasSubmittedReview(own));
-      })
-      .catch((reason) => {
-        if ((reason as Error).name !== "AbortError") setError("โหลดรีวิวไม่สำเร็จ");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [trip.id]);
-  async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-    try {
-      const response = await fetch(`/api/trips/${trip.id}/reviews`, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          rating,
-          review,
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        if (data.loginRequired) {
-          loginRequired();
-          return;
-        }
-        throw new Error(data.error);
-      }
-      const rows = Array.isArray(data.items) ? data.items : [];
-      const own = rows.find((item: TripReview) => item.is_current_user);
-      const savedRating = own?.rating ? Number(own.rating) : rating;
-      const savedReview = own?.review || "";
-      setItems(rows);
-      setRating(savedRating);
-      setReview(savedReview);
-      setOriginalRating(savedRating);
-      setOriginalReview(savedReview);
-      setAverage(Number(data.average || 0));
-      setCount(Number(data.count || 0));
-      setEditingOwnReview(false);
-      onSaved(Number(data.average || 0), Number(data.count || 0));
-      notify("บันทึกรีวิวแล้ว");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : t("บันทึกรีวิวไม่สำเร็จ"));
-    } finally {
-      setSaving(false);
-    }
-  }
-  const hasChanges =
-    rating >= 1 &&
-    rating <= 5 &&
-    review.trim().length > 0 &&
-    (rating !== originalRating || review !== originalReview);
-  const scoresVisible = !loading && hasSubmittedReview({ rating: originalRating, review: originalReview });
-  function cancelEditingOwnReview() {
-    setRating(originalRating);
-    setReview(originalReview);
-    setEditingOwnReview(false);
-    setError("");
-  }
-  return (
-    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && close()}>
-      <section className="modal reviews-sheet">
-        <div className="modal-head">
-          <div>
-            <h2>{t("รีวิวทริป")}</h2>
-            <p>{t("ให้คะแนน 1.0–5.0 และบันทึกความรู้สึกหลังจบทริป")}</p>
-          </div>
-          <button type="button" className="icon-btn" onClick={close} aria-label={t("ยกเลิก")}>
-            <X size={18} />
-          </button>
-        </div>
-        {scoresVisible ? <div className="review-average-card">
-          <span><Star size={23} fill="currentColor" /></span>
-          <div><small>{t("คะแนนเฉลี่ย")}</small><strong>{count ? average.toFixed(1) : "—"}</strong></div>
-          <b>{count} {t("รีวิว")}</b>
-        </div> : !loading && <p className="review-privacy-notice">{t("บันทึกรีวิวพร้อมให้คะแนนของคุณก่อน จึงจะเห็นรีวิว คะแนนของเพื่อน และคะแนนเฉลี่ยทริป")}</p>}
-        {loading ? (
-          <FetchSkeleton label={t("กำลังโหลดรีวิว")} />
-        ) : (
-          <div className="review-member-list">
-            {items.map((item) => {
-              const itemRating = item.is_current_user
-                ? rating
-                : Number(item.rating || 0);
-              if (item.is_current_user && editingOwnReview)
-                return (
-                  <form className="review-member-card is-current" key={item.user_id} onSubmit={save}>
-                    <div className="review-member-head">
-                      <ReviewMemberAvatar item={item} />
-                      <div><strong>{item.display_name}</strong><small>{t("รีวิวของคุณ")}</small></div>
-                      <b className={`review-selected-score ${rating ? "has-rating" : ""}`}>
-                        {rating ? `${rating.toFixed(1)} / 5` : t("เลือกคะแนน")}
-                      </b>
-                    </div>
-                    <ReviewRatingInput
-                      value={itemRating}
-                      onChange={setRating}
-                    />
-                    <div className="field review-text-field">
-                      <label htmlFor={`trip-review-${item.user_id}`}>{t("เขียนรีวิวของคุณ")}</label>
-                      <textarea id={`trip-review-${item.user_id}`} value={review} onChange={(event) => setReview(event.target.value)} required maxLength={2000} rows={4} placeholder={t("เล่าความประทับใจ สิ่งที่ชอบ หรือสิ่งที่อยากปรับในทริปหน้า")} />
-                    </div>
-                    <div className="review-form-actions">
-                      <button className="primary-btn" disabled={saving || !hasChanges}>{saving ? t("กำลังบันทึก…") : t("บันทึกรีวิว")}</button>
-                      {originalRating > 0 && (
-                        <button type="button" className="secondary-btn" onClick={cancelEditingOwnReview} disabled={saving}>{t("ยกเลิก")}</button>
-                      )}
-                    </div>
-                  </form>
-                );
-              if (item.is_current_user)
-                return (
-                  <article className="review-member-card is-current" key={item.user_id}>
-                    <div className="review-member-head">
-                      <ReviewMemberAvatar item={item} />
-                      <div><strong>{item.display_name}</strong><small>{t("รีวิวของคุณ")}</small></div>
-                      <span className="review-member-actions">
-                        <button
-                          type="button"
-                          className="review-edit-button"
-                          onClick={() => setEditingOwnReview(true)}
-                          aria-label={t("แก้ไขรีวิว")}
-                        >
-                          <Pencil size={14} />
-                        </button>
-                        <b className="review-read-score">{item.rating ? Number(item.rating).toFixed(1) : "—"}</b>
-                      </span>
-                    </div>
-                    {item.rating ? <><ReviewStars value={itemRating} /><p className={item.review ? "review-quote" : "review-empty"}>{item.review ? `“${item.review}”` : t("ยังไม่ได้รีวิว")}</p></> : <p className="review-empty">{t("ยังไม่ได้รีวิว")}</p>}
-                  </article>
-                );
-              if (!scoresVisible) return (
-                <article className="review-member-card is-locked" key={item.user_id}>
-                  <div className="review-member-head"><ReviewMemberAvatar item={item} /><strong>{item.display_name}</strong></div>
-                  <p className="review-empty">{t("คะแนนและรีวิวจะเปิดเผยหลังคุณบันทึกรีวิวแล้ว")}</p>
-                </article>
-              );
-              return (
-                <article className="review-member-card" key={item.user_id}>
-                  <div className="review-member-head">
-                    <ReviewMemberAvatar item={item} />
-                    <div><strong>{item.display_name}</strong><small>{item.role === "owner" ? t("เจ้าของ") : item.email}</small></div>
-                    <b className="review-read-score">{item.rating ? Number(item.rating).toFixed(1) : "—"}</b>
-                  </div>
-                  {item.rating ? <><ReviewStars value={itemRating} /><p className={item.review ? "review-quote" : "review-empty"}>{item.review ? `“${item.review}”` : t("ยังไม่ได้รีวิว")}</p></> : <p className="review-empty">{t("ยังไม่ได้รีวิว")}</p>}
-                </article>
-              );
-            })}
-          </div>
-        )}
-        {error && <p className="login-error">{t(error)}</p>}
-      </section>
-    </div>
-  );
-}
-
-function CollaboratorsSheet({
-  trip,
-  close,
-  onChanged,
-  confirmRemove,
-  notify,
-  requestLeave,
-}: {
-  trip: Trip;
-  close: () => void;
-  onChanged: () => void;
-  confirmRemove: (confirmation: Confirmation) => void;
-  notify: (message: string) => void;
-  requestLeave: () => void;
-}) {
-  const t = useT();
-  const canManage = trip.access_role === "owner";
-  const canInvite = trip.access_role === "owner" || trip.access_role === "admin";
-  const [participantMode, setParticipantMode] = useState<ParticipantModeValue>("email");
-  const [inviteAccess, setInviteAccess] = useState<"view" | "admin">(canManage ? "admin" : "view");
-  const [items, setItems] = useState<Collaborator[]>([]);
-  const [recent, setRecent] = useState<string[]>([]);
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.add("sheet-open");
-    return () => root.classList.remove("sheet-open");
-  }, []);
-  useEffect(() => {
-    Promise.all([
-      fetch(`/api/trips/${trip.id}/collaborators`),
-      fetch("/api/collaborators/recent"),
-    ])
-      .then(async ([membersResponse, recentResponse]) => {
-        const members = await membersResponse.json();
-        const contacts = await recentResponse.json();
-        if (!membersResponse.ok) throw new Error(members.error);
-        setItems(members);
-        setRecent(
-          Array.isArray(contacts)
-            ? contacts.map((contact) => contact.email)
-            : [],
-        );
-      })
-      .catch((reason) =>
-        setError(
-          reason instanceof Error ? reason.message : "โหลดผู้ร่วมทริปไม่สำเร็จ",
-        ),
-      )
-      .finally(() => setLoading(false));
-  }, [trip.id]);
-  async function add(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (saving || !isValidInvitationEmail(email)) return;
-    setSaving(true);
-    setError("");
-    try {
-      const response = await fetch(`/api/trips/${trip.id}/collaborators`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, accessLevel: inviteAccess }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
-      setItems((old) => [...old.filter((item) => item.id !== data.id), data]);
-      setRecent((old) => [
-        data.email,
-        ...old.filter((value) => value !== data.email),
-      ]);
-      setEmail("");
-      onChanged();
-    } catch (reason) {
-      setError(
-        reason instanceof Error ? reason.message : "เพิ่มผู้ร่วมทริปไม่สำเร็จ",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-  async function remove(item: Collaborator) {
-    setError("");
-    const response = await fetch(
-      `/api/trips/${trip.id}/collaborators/${item.id}`,
-      { method: "DELETE" },
-    );
-    const data = await response.json();
-    if (!response.ok) {
-      const message = data.error || "ลบผู้ร่วมทริปไม่สำเร็จ";
-      setError(message);
-      throw new Error(message);
-    }
-    setItems((old) => old.filter((row) => row.id !== item.id));
-    onChanged();
-    notify("ลบผู้ร่วมทริปสำเร็จแล้ว");
-  }
-  async function updateAccess(item: Collaborator, accessLevel: "view" | "admin") {
-    setSaving(true);
-    setError("");
-    try {
-      const response = await fetch(
-        `/api/trips/${trip.id}/collaborators/${item.id}`,
-        {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ accessLevel }),
-        },
-      );
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
-      setItems((current) =>
-        current.map((member) =>
-          member.id === item.id
-            ? { ...member, access_level: accessLevel }
-            : member,
-        ),
-      );
-      onChanged();
-      notify(accessLevel === "admin" ? "เปลี่ยนสิทธิ์เป็น Admin แล้ว" : "เปลี่ยนสิทธิ์เป็น View แล้ว");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "เปลี่ยนสิทธิ์ไม่สำเร็จ");
-    } finally {
-      setSaving(false);
-    }
-  }
-  function askRemove(item: Collaborator) {
-    confirmRemove({
-      title: `ลบผู้ร่วมทริป “${item.email}”?`,
-      description: "ผู้ร่วมทริปคนนี้จะไม่สามารถเข้าถึงหรือแก้ไขทริปนี้ได้อีก",
-      confirmLabel: "ลบผู้ร่วมทริป",
-      onConfirm: () => remove(item),
-    });
-  }
-  const suggestions = recent.filter(
-    (value) => !items.some((item) => item.email === value),
-  );
-  return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) close();
-      }}
-    >
-      <section className="modal collaborators-sheet">
-        <div className="modal-head">
-          <div>
-            <h2>{t("ผู้ร่วมทริป")}</h2>
-            <p>
-              {t(
-                canManage
-                  ? "กำหนด View สำหรับเพิ่มและแก้ไข หรือ Admin สำหรับลบข้อมูลได้ด้วย"
-                  : canInvite
-                    ? "เชิญผู้ร่วมทริปเพิ่ม หรือเลือกออกจากทริปนี้"
-                    : "ดูสมาชิกในทริป หรือเลือกออกจากทริปนี้",
-              )}
-            </p>
-          </div>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={close}
-            aria-label={t("ยกเลิก")}
-          >
-            <X size={18} />
-          </button>
-        </div>
-        {canInvite && <ParticipantMode value={participantMode} onChange={setParticipantMode}/>}
-        <TripCompanions id={trip.id} editable={canInvite} mode={participantMode === "email" ? null : participantMode} onChanged={onChanged}/>
-        {canInvite && participantMode === "email" && (
-          <form className="collaborator-form" onSubmit={add}>
-            <div className="field">
-              <label>{t("อีเมลผู้ร่วมทริป")}</label>
-              <input
-                name="email"
-                type="email"
-                inputMode="email"
-                autoCapitalize="none"
-                autoCorrect="off"
-                placeholder="friend@gmail.com"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-              />
-            </div>
-            <ParticipantInviteActions value={inviteAccess} onChange={setInviteAccess} allowAdmin={canManage} busy={saving} disabled={!isValidInvitationEmail(email)}/>
-            {suggestions.length > 0 && (
-              <div className="recent-collaborators">
-                <small>{t("เลือกจากคนที่เพิ่มล่าสุด")}</small>
-                <div>
-                  {suggestions.map((value) => (
-                    <button
-                      type="button"
-                      key={value}
-                      onClick={() => setEmail(value)}
-                    >
-                      {value}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </form>
-        )}
-        {error && <p className="login-error">{t(error)}</p>}
-        <div className="collaborator-list">
-          {loading ? (
-            <CollaboratorsSkeleton count={trip.collaborator_count ?? (trip.members || []).filter(member => member.role !== "owner").length} label={t("กำลังโหลด…")} />
-          ) : items.length ? (
-            items.map((item) => (
-              <div
-                className={`collaborator-row ${canManage ? "" : "is-readonly"}`}
-                key={item.id}
-              >
-                <CollaboratorAvatar item={item} />
-                <div className="collaborator-copy">
-                  <strong>{item.display_name || item.email}</strong>
-                  <small>
-                    {item.display_name
-                      ? item.email
-                      : t(item.joined ? "เข้าร่วมแล้ว" : "รอการตอบรับ")}
-                  </small>
-                </div>
-                {canManage ? (
-                  <ParticipantAccess value={item.access_level || "view"} onChange={access => void updateAccess(item, access)} disabled={saving} label={t(`กำหนดสิทธิ์ ${item.email}`)}/>
-                ) : (
-                  <span className={`collaborator-access-badge is-${item.access_level}`}>
-                    {item.access_level === "admin" ? "Admin" : "View"}
-                  </span>
-                )}
-                {canManage && (
-                  <button
-                    type="button"
-                    className="delete-record-btn"
-                    onClick={() => askRemove(item)}
-                    aria-label={t("นำผู้ร่วมทริปออก")}
-                  >
-                    <Trash2 size={17} />
-                  </button>
-                )}
-              </div>
-            ))
-          ) : (
-            <p className="collaborator-empty">{t("ยังไม่ได้เชิญผู้ร่วมทริปด้วยอีเมล")}</p>
-          )}
-        </div>
-        {trip.access_role !== "owner" && (
-          <button
-            type="button"
-            className="primary-btn collaborator-leave-btn"
-            onClick={requestLeave}
-          >
-            <LogOut size={17} />
-            {t("ออกจากทริป")}
-          </button>
-        )}
-      </section>
-    </div>
-  );
-}
-
-function CostSheet({
-  modal,
-  trip,
-  items,
-  cards,
-  close,
-  saveCost,
-  deleteCost,
-  canDelete,
-  notify,
-  onChanged,
-}: {
-  modal: Extract<NonNullable<Modal>, { type: "cost" }>;
-  trip: Trip;
-  items: Itinerary[];
-  cards: PaymentCard[];
-  close: () => void;
-  saveCost: (
-    source: Itinerary | undefined,
-    index: number | undefined,
-    target: Itinerary,
-    cost: CostItem,
-  ) => Promise<void>;
-  deleteCost: (item: Itinerary, index: number) => Promise<void>;
-  canDelete: boolean;
-  notify: (message: string) => void;
-  onChanged: () => void | Promise<void>;
-}) {
-  const t = useT();
-  const existing =
-    modal.item && modal.costIndex !== undefined
-      ? modal.item.cost_items[modal.costIndex]
-      : undefined;
-  const availableDays = Array.from(
-    new Set(items.map((item) => item.day_number)),
-  ).sort((a, b) => a - b);
-  const requestedDay = modal.item?.day_number || modal.defaultDay;
-  const initialDay =
-    requestedDay && availableDays.includes(requestedDay)
-      ? requestedDay
-      : availableDays[0] || 1;
-  const [selectedDay, setSelectedDay] = useState(initialDay);
-  const dayItems = items
-    .filter((item) => item.day_number === selectedDay)
-    .sort((a, b) =>
-      (a.start_time || "99:99").localeCompare(b.start_time || "99:99"),
-    );
-  const [targetId, setTargetId] = useState(
-    modal.item?.id || dayItems[0]?.id || "",
-  );
-  const [currency, setCurrency] = useState(existing?.currency || "THB");
-  const [costCategory,setCostCategory]=useState(existing?.category || (modal.item?.accommodation_id ? "ที่พัก" : "อาหาร"));
-  const dayDate = (day: number) =>
-    addDays(localDate(trip.outbound_departure_at, trip.start_date), day - 1);
-  const [exchangeRate, setExchangeRate] = useState(
-    String(existing?.exchangeRate ?? 1),
-  );
-  const [rateDate, setRateDate] = useState(
-    existing?.rateDate || dayDate(initialDay),
-  );
-  const [rateLoading, setRateLoading] = useState(false);
-  const [rateEstimated, setRateEstimated] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const { guests: expenseGuests, setGuests: setExpenseGuests } =
-    useExpenseGuests(trip.id);
-  const [guestName, setGuestName] = useState("");
-  const [addingGuest, setAddingGuest] = useState(false);
-  const [deletingGuestId, setDeletingGuestId] = useState<string | null>(null);
-  const [guestDeleteTarget, setGuestDeleteTarget] = useState<{
-    guest: ExpenseGuest;
-    affectedCosts: number;
-    affectedTotal: number;
-    reassignedToOwner: number;
-  } | null>(null);
-  const splitMembers = ownerLastTripMembers(trip.members || []);
-  const allSplitMemberIds = splitMembers.map((member) => member.id);
-  const existingSplitMemberIds = (existing?.splitMemberIds || []).filter(
-    (id) => allSplitMemberIds.includes(id),
-  );
-  const [payerKey, setPayerKey] = useState<string[]>((existing?.paidBy ? (Array.isArray(existing.paidBy) ? existing.paidBy : [existing.paidBy]).map(p => `${p.type}:${p.id}`) : [`member:${splitMembers.find(member=>member.role === "owner")?.id || splitMembers[0]?.id || ""}`]));
-  const [splitMemberIds, setSplitMemberIds] = useState<string[]>(
-    existing && Array.isArray(existing.splitMemberIds)
-      ? existingSplitMemberIds
-      : allSplitMemberIds,
-  );
-  const [splitGuestIds, setSplitGuestIds] = useState<string[]>(
-    existing?.splitGuestIds || [],
-  );
-  const initializedGuestSelection = useRef(Boolean(existing));
-  useEffect(() => {
-    if (initializedGuestSelection.current || !expenseGuests.length) return;
-    initializedGuestSelection.current = true;
-    setSplitGuestIds(expenseGuests.map((guest) => guest.id));
-  }, [expenseGuests]);
-  const [splitPickerOpen, setSplitPickerOpen] = useState(false);
-  const splitPickerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!splitPickerOpen) return;
-    const closeOnOutside = (event: PointerEvent) => {
-      if (document.querySelector(".confirm-backdrop")) return;
-      if (
-        event.target instanceof Node &&
-        !(event.target instanceof Element && event.target.closest('.expense-people-backdrop')) &&
-        !splitPickerRef.current?.contains(event.target)
-      )
-        setSplitPickerOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.querySelector(".confirm-backdrop")) setSplitPickerOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOnOutside);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOnOutside);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [splitPickerOpen]);
-  const { formRef, checkForChanges } = useFormDirty(
-    `${modal.item?.id || "new"}:${modal.costIndex ?? "cost"}`,
-  );
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.add("sheet-open");
-    return () => root.classList.remove("sheet-open");
-  }, []);
-  async function loadRate(nextCurrency: string, date: string) {
-    setCurrency(nextCurrency);
-    setRateDate(date);
-    if (nextCurrency === "THB") {
-      setExchangeRate("1");
-      setRateEstimated(false);
-      return;
-    }
-    setRateLoading(true);
-    setError("");
-    try {
-      const response = await fetch(
-        `/api/exchange-rate?currency=${nextCurrency}&date=${date}`,
-      );
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
-      setExchangeRate(String(data.rate));
-      setRateDate(data.date);
-      setRateEstimated(Boolean(data.estimated));
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "โหลดอัตราแลกเปลี่ยนไม่สำเร็จ",
-      );
-    } finally {
-      setRateLoading(false);
-    }
-  }
-  async function addExpenseGuest() {
-    const name = guestName.trim();
-    if (!name || addingGuest) return;
-    setAddingGuest(true);
-    setError("");
-    try {
-      const response = await fetch(`/api/trips/${trip.id}/expense-guests`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "เพิ่มคนนอกทริปไม่สำเร็จ");
-      const guest = data as ExpenseGuest;
-      notify(response.status === 201 ? `เพิ่ม ${guest.name} แล้ว` : `เลือก ${guest.name} แล้ว`);
-      setExpenseGuests((current) =>
-        current.some((item) => item.id === guest.id)
-          ? current
-          : [...current, guest],
-      );
-      setSplitGuestIds((current) => [...new Set([...current, guest.id])]);
-      setGuestName("");
-      window.dispatchEvent(
-        new CustomEvent(EXPENSE_GUESTS_CHANGED_EVENT, {
-          detail: { tripId: trip.id },
-        }),
-      );
-      return { guest, created: response.status === 201 };
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "เพิ่มคนนอกทริปไม่สำเร็จ",
-      );
-    } finally {
-      setAddingGuest(false);
-    }
-  }
-  function requestDeleteExpenseGuest(guest: ExpenseGuest) {
-    const linkedCosts = items
-      .flatMap((item) => item.cost_items || [])
-      .filter((cost) => cost.splitGuestIds?.includes(guest.id));
-    setGuestDeleteTarget({
-      guest,
-      affectedCosts: linkedCosts.length,
-      affectedTotal: linkedCosts.reduce(
-        (sum, cost) => sum + Number(cost.value || 0),
-        0,
-      ),
-      reassignedToOwner: linkedCosts.filter(
-        (cost) =>
-          (cost.splitMemberIds?.length || 0) +
-            (cost.splitGuestIds?.length || 0) ===
-          1,
-      ).length,
-    });
-  }
-  async function deleteExpenseGuest(guest: ExpenseGuest) {
-    if (deletingGuestId) return;
-    setDeletingGuestId(guest.id);
-    setError("");
-    try {
-      const response = await fetch(
-        `/api/trips/${trip.id}/expense-guests/${guest.id}`,
-        { method: "DELETE" },
-      );
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "ลบคนนอกทริปไม่สำเร็จ");
-      setExpenseGuests((current) =>
-        current.filter((item) => item.id !== guest.id),
-      );
-      setSplitGuestIds((current) => current.filter((id) => id !== guest.id));
-      setPayerKey(current => current.filter(key => key !== `guest:${guest.id}`));
-      window.dispatchEvent(
-        new CustomEvent(EXPENSE_GUESTS_CHANGED_EVENT, {
-          detail: { tripId: trip.id },
-        }),
-      );
-      await onChanged();
-      notify(
-        data.affectedCosts
-          ? `ลบ ${guest.name} แล้ว · คำนวณค่าใช้จ่ายใหม่ ${data.affectedCosts} รายการ`
-          : `ลบ ${guest.name} แล้ว`,
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "ลบคนนอกทริปไม่สำเร็จ");
-      throw err;
-    } finally {
-      setDeletingGuestId(null);
-    }
-  }
-  async function handle(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const target = items.find((item) => item.id === targetId);
-    if (!target) {
-      setError("กรุณาเลือกจุดใน Timeline");
-      return;
-    }
-    const foreignAmount = Number(
-      String(form.get("foreignAmount") || "0").replace(/,/g, ""),
-    );
-    const rate = Number(exchangeRate || 1);
-    if (!Number.isFinite(foreignAmount) || foreignAmount < 0) {
-      setError("กรุณากรอกยอดเงินให้ถูกต้อง");
-      return;
-    }
-    if (!Number.isFinite(rate) || rate <= 0) {
-      setError("กรุณากรอกอัตราแลกเปลี่ยนให้ถูกต้อง");
-      return;
-    }
-    if (splitMemberIds.length + splitGuestIds.length < 1) {
-      setError("กรุณาเลือกอย่างน้อย 1 คนสำหรับหารค่าใช้จ่าย");
-      return;
-    }
-    const availablePayers = payerKey.map(key => { const [type, id] = key.split(":"); return type === "member" && allSplitMemberIds.includes(id) ? { type: "member" as const, id } : type === "guest" && expenseGuests.some(guest => guest.id === id) ? { type: "guest" as const, id } : null; }).filter((payer): payer is ExpensePayer => Boolean(payer));
-    const paidBy = availablePayers.length === 1 ? availablePayers[0] : availablePayers;
-    if (!availablePayers.length) { setError("กรุณาเลือกผู้จ่ายรายการนี้"); return; }
-    const paymentSource = String(form.get("paymentSource") || "cash");
-    const selectedCard = cards.find((card) => card.id === paymentSource);
-    const cost: CostItem = {
-      paidBy,
-      id: existing?.id || crypto.randomUUID(),
-      key: String(form.get("title") || "").trim(),
-      category: String(form.get("category") || "อื่น ๆ"),
-      currency,
-      foreignAmount,
-      exchangeRate: rate,
-      rateDate,
-      paymentMethod: selectedCard
-        ? tripCardPaymentLabel(selectedCard)
-        : "เงินสด",
-      creditCardId: selectedCard?.id,
-      paymentOwnerName: selectedCard?.owner_name,
-      splitMemberIds,
-      splitGuestIds,
-      value: Math.round(foreignAmount * rate * 100) / 100,
-    };
-    setSaving(true);
-    setError("");
-    try {
-      await saveCost(modal.item, modal.costIndex, target, cost);
-      await onChanged();
-      notify(modal.costIndex !== undefined ? "แก้ไขค่าใช้จ่ายแล้ว" : "เพิ่มค่าใช้จ่ายใน Timeline แล้ว");
-      close();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "บันทึกค่าใช้จ่ายไม่สำเร็จ",
-      );
-      setSaving(false);
-    }
-  }
-  const existingCard = findPaymentCard(cards, existing);
-  const selectedPaymentSource = existingCard?.id || "cash";
-  const categories = [
-    "อาหาร",
-    "เดินทาง",
-    "ค่าตั๋วเครื่องบิน",
-    "ที่พัก",
-    "Shopping",
-    "กิจกรรม",
-    "ของฝาก",
-    "อื่น ๆ",
-  ];
-  return (
-    <>
-      <BottomSheet
-        title={t(existing ? "แก้ไขค่าใช้จ่าย" : "เพิ่มค่าใช้จ่าย")}
-        subtitle={t(
-          existing
-            ? "แก้ไขหรือย้ายรายการไปยัง Timeline อื่นได้"
-            : "เลือกรายการในแพลนที่ค่าใช้จ่ายนี้เกิดขึ้น",
-        )}
-        closeLabel={t("ยกเลิก")}
-        onClose={close}
-        onSubmit={handle}
-        formRef={formRef}
-        onChange={checkForChanges}
-        busy={saving}
-        className="cost-sheet"
-        submitLabel={t(saving ? "กำลังบันทึก…" : "บันทึกค่าใช้จ่าย")}
-        submitDisabled={saving || rateLoading}
-        onDelete={canDelete && existing && modal.item && modal.costIndex !== undefined && !isLinkedExpense(modal.item, existing) ? () => setConfirmDelete(true) : undefined}
-        deleteDisabled={saving}
-        deleteLabel={t("ลบค่าใช้จ่ายนี้")}
-      >
-        <div className="form-grid">
-          <div className="form-row">
-            <div className="field">
-              <label>{t("วันที่")}</label>
-              <select
-                name="dayNumber"
-                value={selectedDay}
-                onChange={(event) => {
-                  const nextDay = Number(event.target.value);
-                  const date = dayDate(nextDay);
-                  setSelectedDay(nextDay);
-                  setTargetId(
-                    items.find((item) => item.day_number === nextDay)?.id || "",
-                  );
-                  void loadRate(currency, date);
-                }}
-              >
-                {availableDays.map((day) => (
-                  <option key={day} value={day}>
-                    Day {displayTripDay(trip, day)} ·{" "}
-                    {tripDayLabel(
-                      localDate(trip.outbound_departure_at, trip.start_date),
-                      day,
-                    )}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label>{t("จุดใน Timeline")}</label>
-              <select
-                name="targetId"
-                value={targetId}
-                onChange={(event) => setTargetId(event.target.value)}
-                required
-                disabled={!dayItems.length}
-              >
-                <option value="">
-                  {t(
-                    dayItems.length
-                      ? "เลือก Timeline"
-                      : "วันนี้ยังไม่มี Timeline",
-                  )}
-                </option>
-                {dayItems.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.start_time?.slice(0, 5) || "--:--"} ·{" "}
-                    {item.place_name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="expense-title-row">
-          <div className="field">
-            <label>{t("รายการ")}</label>
-            <input
-              name="title"
-              required
-              defaultValue={existing?.key}
-              placeholder={t("เช่น ค่าอาหารเย็น")}
-            />
-          </div>
-          <div className="field">
-            <label>{t("หมวดหมู่")}</label>
-            <select
-              name="category"
-              value={costCategory}
-              onChange={event=>{
-                const next=event.target.value;
-                if(!existing&&isPersonalExpense(next)&&!isPersonalExpense(costCategory)){
-                  const mine=trip.budget_user_id||trip.owner_id;
-                  if(mine&&allSplitMemberIds.includes(mine)){
-                    initializedGuestSelection.current=true;
-                    setSplitMemberIds([mine]);setSplitGuestIds([]);setPayerKey([`member:${mine}`]);
-                  }
-                }
-                setCostCategory(next);
-              }}
-            >
-              {categories.map((category) => (
-                <option key={category} value={category}>
-                  {t(category)}
-                </option>
-              ))}
-            </select>
-          </div>
-          </div>
-          <ExpensePeopleFields t={t} splitPickerRef={splitPickerRef} splitPickerOpen={splitPickerOpen} setSplitPickerOpen={setSplitPickerOpen} splitMemberIds={splitMemberIds} setSplitMemberIds={setSplitMemberIds} splitGuestIds={splitGuestIds} setSplitGuestIds={setSplitGuestIds} splitMembers={splitMembers} expenseGuests={expenseGuests} guestName={guestName} setGuestName={setGuestName} addingGuest={addingGuest} addExpenseGuest={addExpenseGuest} requestDeleteExpenseGuest={requestDeleteExpenseGuest} deletingGuestId={deletingGuestId} payerKey={payerKey} setPayerKey={setPayerKey} />
-          <div className="form-row money-currency-row">
-            <div className="field">
-              <label>{t("ยอดเงิน")}</label>
-              <MoneyInput
-                name="foreignAmount"
-                required
-                defaultValue={existing?.foreignAmount ?? existing?.value}
-              />
-            </div>
-            <div className="field">
-              <label>{t("สกุลเงิน")}</label>
-              <select
-                name="currency"
-                value={currency}
-                onChange={(event) =>
-                  void loadRate(event.target.value, dayDate(selectedDay))
-                }
-              >
-                {CURRENCY_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {t(option.label)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          {currency !== "THB" && (
-            <p className={`exchange-rate-note ${rateLoading ? "loading" : ""}`}>
-              {rateLoading
-                ? t("กำลังโหลดอัตราแลกเปลี่ยน…")
-                : `1 ${currency} = ${exchangeRate} THB · ${t(rateEstimated ? "เรตล่าสุดสำหรับวันในอนาคต" : "เรตประจำวันที่")} ${rateDate}`}
-            </p>
-          )}
-          <fieldset className="expense-payment-picker">
-            <legend>{t("ช่องทางชำระ")}</legend>
-            <label>
-              <input
-                type="radio"
-                name="paymentSource"
-                value="cash"
-                defaultChecked={selectedPaymentSource === "cash"}
-              />
-              <span className="expense-payment-option">
-                <CashPaymentIcon className="payment-cash-icon" />
-                <span>
-                  <b>{t("เงินสด")}</b>
-                  <small>{t("ใช้ร่วมกันในทริป")}</small>
-                </span>
-              </span>
-            </label>
-            {cards.map((card) => (
-              <label key={card.id}>
-                <input
-                  type="radio"
-                  name="paymentSource"
-                  value={card.id}
-                  defaultChecked={selectedPaymentSource === card.id}
-                />
-                <span className="expense-payment-option">
-                  <CardBrandLogo brand={card.brand} />
-                  <span>
-                    <b>{card.nickname}</b>
-                    <small>
-                      {card.owner_name || card.owner_email} · x-{card.last_four}
-                    </small>
-                  </span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-        </div>
-      </BottomSheet>
-      {error && <FormErrorDialog title={t("ตรวจสอบข้อมูลค่าใช้จ่าย")} description={t(error)} onClose={() => setError("")} />}
-      {canDelete &&
-        !isLinkedExpense(modal.item, existing) &&
-        confirmDelete &&
-        modal.item &&
-        modal.costIndex !== undefined && (
-          <ConfirmDialog
-            confirmation={{
-              title: `ลบ “${existing?.key}”?`,
-              description: "ค่าใช้จ่ายนี้จะถูกลบออกจาก Timeline และหน้าสรุป",
-              confirmLabel: "ลบค่าใช้จ่าย",
-              onConfirm: async () => {
-                await deleteCost(modal.item!, modal.costIndex!);
-                await onChanged();
-                notify("ลบค่าใช้จ่ายแล้ว");
-                setConfirmDelete(false);
-                close();
-              },
-            }}
-            close={() => setConfirmDelete(false)}
-          />
-        )}
-      {guestDeleteTarget && (
-        <ConfirmDialog
-          confirmation={{
-            title: `ลบ “${guestDeleteTarget.guest.name}” ออกจากทริป?`,
-            description: (guestDeleteTarget.affectedCosts > 0
-                ? `ชื่อนี้จะหายจากผู้หาร ${guestDeleteTarget.affectedCosts} รายการ รวมยอด ฿${bahtFormat(guestDeleteTarget.affectedTotal)} และระบบจะคำนวณส่วนหารใหม่ทั้งหมด การเชื่อมโยงชื่อจะหายไปแต่รายการค่าใช้จ่ายยังอยู่${guestDeleteTarget.reassignedToOwner > 0 ? ` โดย ${guestDeleteTarget.reassignedToOwner} รายการที่มีชื่อนี้เป็นผู้หารคนเดียวจะย้ายยอดให้เจ้าของทริป` : ""}`
-                : "") + " " + GUEST_REMOVAL_DESCRIPTION,
-            confirmLabel: "ลบและคำนวณใหม่",
-            busyLabel: "กำลังลบและคำนวณ…",
-            onConfirm: () => deleteExpenseGuest(guestDeleteTarget.guest),
-          }}
-          close={() => setGuestDeleteTarget(null)}
-        />
-      )}
-    </>
-  );
-}
-
+const CostSheet = dynamic(() => import("./trip-cost-editor").then(m => m.CostSheet), { loading: () => <div className="route-progress" role="progressbar" aria-label="กำลังเปิด" /> });
 function TripLocationInput({
   items,
   currentItem,
@@ -8934,9 +5924,12 @@ export function TripCountryPicker({ selected, onChange }: { selected: string[]; 
     <input type="hidden" name="countryCode" value={selected[0] || ""}/>
     {selected.map(code => <input key={code} type="hidden" name="countryCodes" value={code}/>)}
     <div className="trip-destination-control">
-      <div className="trip-destination-chips">{selected.map(code => <span key={code}><CountryFlagImage code={code} label={countryByCode(code)?.nameTh || code}/><b>{countryByCode(code)?.nameTh}</b><button type="button" disabled={selected.length === 1} aria-label={`นำประเทศ ${countryByCode(code)?.nameTh} ออก`} onClick={() => onChange(selected.filter(item => item !== code))}><X size={12}/></button></span>)}</div>
-      <div className="trip-destination-search"><Search size={16}/><input id={id} type="search" value={query} placeholder="ค้นหาและเพิ่มประเทศ" autoComplete="off" role="combobox" aria-expanded={open} aria-controls={`${id}-options`} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 120)} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if(event.key === 'Enter') event.preventDefault(); if(event.key === 'Escape') setOpen(false); }}/></div>
-      {open && <div id={`${id}-options`} className="trip-destination-options" role="listbox">{options.map(country => <button type="button" key={country.code} role="option" aria-selected="false" onPointerDown={event => event.preventDefault()} onClick={() => { onChange([...selected, country.code]); setQuery(""); }}><CountryFlagImage code={country.code} label={country.nameTh}/><span><strong>{country.nameTh}</strong><small>{country.nameEn}</small></span><Plus size={14}/></button>)}{!options.length && <p>ไม่พบประเทศ</p>}</div>}
+      <div className="trip-destination-chips">{selected.map(code => <span key={code}><CountryFlagImage code={code} label={countryByCode(code)?.nameTh || code}/><b>{countryByCode(code)?.nameTh}</b><ClearButton type="button" disabled={selected.length === 1} aria-label={`นำประเทศ ${countryByCode(code)?.nameTh} ออก`} onClick={() => onChange(selected.filter(item => item !== code))} /></span>)}</div>
+      <div className="trip-destination-search"><Search size={16}/><input id={id} type="search" value={query} placeholder="ค้นหาและเพิ่มประเทศ" autoComplete="off" role="combobox" aria-expanded={open} aria-controls={`${id}-options`} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 120)} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if(event.key === 'Enter' && !event.nativeEvent.isComposing) {
+        event.preventDefault();
+        if(query.trim() && options.length) { onChange([...selected, options[0].code]); setQuery(""); }
+      } if(event.key === 'Escape') setOpen(false); }}/></div>
+      {open && <div id={`${id}-options`} className="trip-destination-options" role="listbox">{options.map(country => <button type="button" key={country.code} role="option" aria-selected="false" onMouseDown={event => event.preventDefault()} onClick={() => { onChange([...selected, country.code]); setQuery(""); }}><CountryFlagImage code={country.code} label={country.nameTh}/><span><strong>{country.nameTh}</strong><small>{country.nameEn}</small></span><Plus size={14}/></button>)}{!options.length && <p>ไม่พบประเทศ</p>}</div>}
     </div>
     <small>เลือกได้หลายประเทศ · เลือกเมืองอย่างน้อย 1 แห่งต่อประเทศ · เวลาเริ่มต้น: {countryByCode(selected[0])?.timezone}</small>
   </div>;
@@ -9006,7 +5999,7 @@ export function TripDestinationPicker({
               <span key={option.id}>
                 {(countryCodes?.length || 1) > 1 && <CountryFlagImage code={option.countryCode} label={countryByCode(option.countryCode)?.nameTh || option.countryCode}/>}
                 <b>{lang === "EN" ? option.nameEn : option.nameTh}</b>
-                <button type="button" onClick={() => onChange(selected.filter((item) => item.id !== option.id))} aria-label={`${t("ลบ")} ${option.nameTh}`}><X size={12} /></button>
+                <ClearButton type="button" onClick={() => onChange(selected.filter((item) => item.id !== option.id))} aria-label={`${t("ลบ")} ${option.nameTh}`} />
               </span>
             ))}
           </div>
@@ -9044,14 +6037,14 @@ export function TripDestinationPicker({
         {focused && (
           <div id="trip-destination-options" className="trip-destination-options" role="listbox">
             {options.map((option) => (
-              <button type="button" role="option" aria-selected="false" key={option.id} onPointerDown={(event) => event.preventDefault()} onClick={() => add(option)}>
+              <button type="button" role="option" aria-selected="false" key={option.id} onMouseDown={(event) => event.preventDefault()} onClick={() => add(option)}>
                 {(countryCodes?.length || 1) > 1 ? <CountryFlagImage code={option.countryCode} label={countryByCode(option.countryCode)?.nameTh || option.countryCode}/> : <MapPin size={14} />}
                 <span><strong>{lang === "EN" ? option.nameEn : option.nameTh}</strong><small>{lang === "EN" ? option.nameTh : option.nameEn}</small></span>
                 <Plus size={14} />
               </button>
             ))}
             {canAddCustom ? (countryCodes || [countryCode]).map(code => (
-              <button key={code} type="button" role="option" aria-selected="false" className="trip-destination-custom-option" onPointerDown={(event) => event.preventDefault()} onClick={() => commitQuery(code)}>
+              <button key={code} type="button" role="option" aria-selected="false" className="trip-destination-custom-option" onMouseDown={(event) => event.preventDefault()} onClick={() => commitQuery(code)}>
                 <Plus size={14} />
                 <span><strong>เพิ่ม “{query.trim()}”</strong><small>ใน{countryByCode(code)?.nameTh}</small></span>
               </button>
@@ -9070,849 +6063,10 @@ type PendingTimelineDocument = {
   file: File;
 };
 
-async function uploadTimelineDocument(tripId:string,itineraryId:string,item:PendingTimelineDocument){
-  const file=await prepareDocumentFile(item.file);
-  const payload=new FormData();
-  payload.set("title",item.title);
-  payload.set("file",file);
-  payload.set("itineraryId",itineraryId);
-  const response=await fetch(`/api/trips/${tripId}/documents`,{method:"POST",body:payload});
-  const body=await response.json().catch(()=>({}));
-  if(response.ok)return body as TimelineDocument;
-  if(response.status!==400||body.error!=="กรุณาอัปโหลดผ่าน Client Upload")throw new Error(body.error||"อัปโหลดเอกสารไม่สำเร็จ");
-  const extension=file.name.split(".").pop()?.replace(/[^a-z0-9]/gi,"")||"bin";
-  const pathname=`documents/${tripId}/doc-${crypto.randomUUID()}.${extension}`;
-  const blob=await uploadPrivateDocument({tripId,pathname,file});
-  const finalized=await fetch(`/api/trips/${tripId}/documents`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title:item.title,originalFilename:file.name,mimeType:file.type,size:file.size,blobUrl:blob.url,pathname:blob.pathname,itineraryId})});
-  const saved=await finalized.json().catch(()=>({}));
-  if(!finalized.ok)throw new Error(saved.error||"อัปโหลดเอกสารไม่สำเร็จ");
-  return saved as TimelineDocument;
-}
-
-function ModalForm({
-  modal,
-  trip,
-  day,
-  items,
-  close,
-  submit,
-  deleteItem,
-  deleteTrip,
-  canDelete,
-  onDocumentsChanged,
-}: {
-  modal: Extract<NonNullable<Modal>, { type: "trip" | "place" }>;
-  trip: Trip | null;
-  day: number;
-  items: Itinerary[];
-  close: (reason?: "cancel" | "saved") => void;
-  submit: (data: Record<string, unknown>) => Promise<unknown>;
-  deleteItem: (item: Itinerary) => Promise<void>;
-  deleteTrip: (trip: Trip) => Promise<void>;
-  canDelete: boolean;
-  onDocumentsChanged: () => Promise<void>;
-}) {
-  const t = useT();
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [coverDrafts, setCoverDrafts] = useState<CoverDraft[]>(() => modal.type === "trip" && (modal.trip || modal.preset) ? tripCovers({cover_image_url:modal.trip?.cover_image_url || modal.preset?.coverImageUrl,cover_image_urls:modal.trip?.cover_image_urls || modal.preset?.coverImageUrls}).filter(url=>url!==DEFAULT_TRIP_COVER) : []);
-  const [coversChanged,setCoversChanged] = useState(false);
-  const [summaryImageFile, setSummaryImageFile] = useState<File | null>(null);
-  const [summaryImageRemoved, setSummaryImageRemoved] = useState(false);
-  const [timelineImageFile, setTimelineImageFile] = useState<File | null>(null);
-  const [timelineImageRemoved, setTimelineImageRemoved] = useState(false);
-  const [selectedLocationImage, setSelectedLocationImage] = useState<
-    string | null | undefined
-  >(undefined);
-  const [locationAddressEdited, setLocationAddressEdited] = useState(false);
-  const [timelineDocuments, setTimelineDocuments] = useState<TimelineDocument[]>([]);
-  const [documentTitleDrafts, setDocumentTitleDrafts] = useState<Record<string,string>>({});
-  const renamedDocuments = timelineDocuments.filter(document => documentTitleDrafts[document.id] !== undefined && documentTitleDrafts[document.id].trim() !== document.title);
-  const [pendingTimelineDocuments, setPendingTimelineDocuments] = useState<PendingTimelineDocument[]>([]);
-  const [documentTitle, setDocumentTitle] = useState("");
-  const [documentFile, setDocumentFile] = useState<File | null>(null);
-  const [documentsLoading, setDocumentsLoading] = useState(modal.type==="place"&&Boolean(modal.item));
-  const [documentDeletingId, setDocumentDeletingId] = useState<string | null>(null);
-  const [persistedNewPlaceId, setPersistedNewPlaceId] = useState<string | null>(null);
-  const documentInputRef = useRef<HTMLInputElement>(null);
-  const [pendingDelete, setPendingDelete] = useState(false);
-  const [confirmDisableFlights, setConfirmDisableFlights] = useState(false);
-  const [fileRemovalConfirmation,setFileRemovalConfirmation]=useState<Confirmation|null>(null);
-  const [mediaPreview,setMediaPreview]=useState<AttachmentMediaPreview|null>(null);
-  const flightDisableConfirmed = useRef(false);
-  const modalBackdropRef = useRef<HTMLDivElement>(null);
-  const focusedTripFieldRef = useRef<HTMLElement | null>(null);
-  const focusVisibilityTimerRef = useRef<number | null>(null);
-  const canDeleteCurrent =
-    modal.type === "trip" ? modal.trip?.access_role === "owner" || modal.trip?.access_role === "admin" : canDelete;
-  const formDirtyKey =
-    modal.type === "trip"
-      ? `trip:${modal.trip?.id || "new"}`
-      : `place:${modal.item?.id || "new"}`;
-  const { formRef, hasChanges, checkForChanges } = useFormDirty(formDirtyKey);
-  useEffect(()=>{
-    if(modal.type!=="place"||!modal.item||!trip)return;
-    let active=true;
-    fetch(`/api/trips/${trip.id}/documents?itineraryId=${encodeURIComponent(modal.item.id)}`)
-      .then(async response=>{const body=await response.json();if(!response.ok)throw new Error(body.error||"โหลดเอกสารไม่สำเร็จ");if(active)setTimelineDocuments(Array.isArray(body)?body:[])})
-      .catch(reason=>{if(active)setError(reason instanceof Error?reason.message:"โหลดเอกสารไม่สำเร็จ")})
-      .finally(()=>{if(active)setDocumentsLoading(false)});
-    return()=>{active=false};
-  },[modal,trip]);
-  const initialCountry =
-    modal.type === "trip"
-      ? countryByCode(modal.trip?.country_code) ||
-        countryByCode(modal.preset?.countryCode) ||
-        countryByCode(TRIP_DESTINATION_OPTIONS.find((option) => {
-          const destination = (modal.preset?.destination || "").trim().toLowerCase();
-          return [option.nameTh, option.nameEn, ...option.searchTerms].some((term) => term.trim().toLowerCase() === destination);
-        })?.countryCode) ||
-        inferTripCountry(modal.trip?.destination, modal.trip?.timezone)
-      : TRIP_COUNTRIES[0];
-  const [countryCodes, setCountryCodes] = useState(() => [...new Set([initialCountry.code, ...(modal.type === "trip" ? (modal.trip?.trip_destinations || modal.preset?.tripDestinations || []).map(item => item.countryCode) : [])])]);
-  const countryCode = countryCodes[0];
-  const [tripDestinations, setTripDestinations] = useState<TripDestinationOption[]>(() => {
-    if (modal.type !== "trip") return [];
-    if (!modal.trip && modal.preset) {
-      if (modal.preset.tripDestinations?.length) {
-        return modal.preset.tripDestinations;
-      }
-      if (modal.preset.locationIds?.length) {
-        return modal.preset.locationIds.flatMap((id) => {
-          const candidate = TRIP_DESTINATION_OPTIONS.find((option) => option.id === id);
-          return candidate ? [candidate] : [];
-        });
-      }
-      const destination = modal.preset.destination.trim().toLowerCase();
-      const option = TRIP_DESTINATION_OPTIONS.find((candidate) =>
-        [candidate.nameTh, candidate.nameEn, ...candidate.searchTerms].some((term) => term.trim().toLowerCase() === destination),
-      );
-      return option ? [option] : [];
-    }
-    const saved = modal.trip?.trip_destinations || [];
-    const resolved = saved.flatMap((destination) => {
-      const option = TRIP_DESTINATION_OPTIONS.find((candidate) => candidate.id === destination.id);
-      return option ? [option] : destination.nameTh || destination.nameEn ? [{...destination,searchTerms:[destination.nameTh,destination.nameEn].filter(Boolean)} as TripDestinationOption] : [];
-    });
-    if (resolved.length) return resolved;
-    const legacy = `${modal.trip?.destination || ""} ${modal.trip?.country_name || ""}`.toLowerCase();
-    return TRIP_DESTINATION_OPTIONS.filter((option) =>
-      option.countryCode === initialCountry.code &&
-      [option.nameTh, option.nameEn, ...option.searchTerms].some((term) => {
-        const normalized = term.trim().toLowerCase();
-        return normalized.length >= 3 && legacy.includes(normalized);
-      }),
-    );
-  });
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.add("sheet-open");
-    return () => root.classList.remove("sheet-open");
-  }, []);
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    const backdrop = modalBackdropRef.current;
-    if (!viewport || !backdrop) return;
-    const keepFocusedFieldVisible = () => {
-      const modalElement = formRef.current;
-      const focused = focusedTripFieldRef.current;
-      if (!modalElement || !focused || !modalElement.contains(focused)) return;
-      const scrollElement =
-        modalElement.querySelector<HTMLElement>(".bottom-sheet-body") ||
-        modalElement;
-      const field = focused.closest<HTMLElement>(".field") || focused;
-      const fieldRect = field.getBoundingClientRect();
-      const modalRect = modalElement.getBoundingClientRect();
-      const visibleTop = Math.max(modalRect.top + 18, viewport.offsetTop + 14);
-      const visibleBottom = Math.min(
-        modalRect.bottom - 86,
-        viewport.offsetTop + viewport.height - 14,
-      );
-      if (fieldRect.top < visibleTop) {
-        scrollElement.scrollTop = Math.max(
-          0,
-          scrollElement.scrollTop + fieldRect.top - visibleTop,
-        );
-      } else if (fieldRect.bottom > visibleBottom) {
-        scrollElement.scrollTop += fieldRect.bottom - visibleBottom;
-      }
-    };
-    const scheduleFocusedFieldVisibility = () => {
-      requestAnimationFrame(keepFocusedFieldVisible);
-      if (focusVisibilityTimerRef.current) {
-        window.clearTimeout(focusVisibilityTimerRef.current);
-      }
-      focusVisibilityTimerRef.current = window.setTimeout(
-        keepFocusedFieldVisible,
-        380,
-      );
-    };
-    const syncViewport = () => {
-      const modalElement = formRef.current;
-      const focused = focusedTripFieldRef.current;
-      if (
-        !modalElement ||
-        !focused ||
-        document.activeElement !== focused ||
-        !modalElement.contains(focused)
-      ) {
-        backdrop.style.removeProperty("--modal-viewport-height");
-        backdrop.style.removeProperty("--modal-viewport-top");
-        return;
-      }
-      backdrop.style.setProperty("--modal-viewport-height", `${viewport.height}px`);
-      backdrop.style.setProperty("--modal-viewport-top", `${viewport.offsetTop}px`);
-      scheduleFocusedFieldVisibility();
-    };
-    const handleFocus = (event: FocusEvent) => {
-      if (!(event.target instanceof HTMLElement)) return;
-      focusedTripFieldRef.current = event.target;
-      backdrop.classList.remove("sheet-keyboard-dismissed");
-      syncViewport();
-      scheduleFocusedFieldVisibility();
-    };
-    const handleBlur = () => {
-      window.setTimeout(() => {
-        const active = document.activeElement;
-        const isEditing =
-          active instanceof HTMLElement &&
-          backdrop.contains(active) &&
-          active.matches("input,textarea,select,[contenteditable='true']");
-        if (isEditing) return;
-        focusedTripFieldRef.current = null;
-        backdrop.style.removeProperty("--modal-viewport-height");
-        backdrop.style.removeProperty("--modal-viewport-top");
-        backdrop.classList.add("sheet-keyboard-dismissed");
-      }, 0);
-    };
-    syncViewport();
-    backdrop.addEventListener("focusin", handleFocus);
-    backdrop.addEventListener("focusout", handleBlur);
-    viewport.addEventListener("resize", syncViewport, { passive: true });
-    viewport.addEventListener("scroll", syncViewport, { passive: true });
-    return () => {
-      backdrop.removeEventListener("focusin", handleFocus);
-      backdrop.removeEventListener("focusout", handleBlur);
-      viewport.removeEventListener("resize", syncViewport);
-      viewport.removeEventListener("scroll", syncViewport);
-      if (focusVisibilityTimerRef.current) {
-        window.clearTimeout(focusVisibilityTimerRef.current);
-      }
-    };
-  }, [formRef]);
-  const initialOutboundDate =
-    modal.type === "trip"
-      ? localDate(
-          modal.trip?.outbound_departure_at,
-          modal.trip?.start_date || modal.preset?.outboundDate || "",
-        )
-      : "";
-  const returnFallback =
-    modal.type === "trip" && modal.trip
-      ? addDays(modal.trip.start_date, modal.trip.total_days - 1)
-      : "";
-  const savedReturnDate =
-    modal.type === "trip"
-      ? localDate(modal.trip?.return_departure_at, returnFallback)
-      : "";
-  const initialReturnDate =
-    initialOutboundDate && savedReturnDate < initialOutboundDate
-      ? initialOutboundDate
-      : savedReturnDate;
-  const [outboundDate, setOutboundDate] = useState(initialOutboundDate);
-  const [returnDate, setReturnDate] = useState(initialReturnDate);
-  const placeSource = modal.type === "place" ? modal.item : undefined;
-  const currentImageUsage = placeSource
-    ? timelineImageUsage(placeSource, items)
-    : null;
-  const hasOwnTimelineImage = Boolean(
-    timelineImageFile || (placeSource?.image_url && !timelineImageRemoved),
-  );
-  const inheritedImageUrl = selectedLocationImage !== undefined
-    ? selectedLocationImage
-    : locationAddressEdited
-      ? null
-      : placeSource?.location_image_url || placeSource?.accommodation_image_url || null;
-  const inheritedImageSource = inheritedImageUrl
-    ? items.find((item) => item.accommodation_id && item.accommodation_image_url === inheritedImageUrl)
-      || items.find((item) => item.image_url === inheritedImageUrl)
-      || items.find((item) => item.accommodation_image_url === inheritedImageUrl)
-    : null;
-  const timelineImageFollowers = locationAddressEdited
-    ? 0
-    : currentImageUsage?.kind === "own"
-      ? currentImageUsage.followers
-      : 0;
-  const [placeName, setPlaceName] = useState(placeSource?.place_name || "");
-  const initialPlaceDay =
-    modal.type === "place"
-      ? placeSource?.day_number || modal.defaultDay || day
-      : day;
-  const [placeDay, setPlaceDay] = useState(initialPlaceDay);
-  const [placeStartTime, setPlaceStartTime] = useState(
-    modal.type === "place"
-      ? modal.item
-        ? modal.item.start_time?.slice(0, 5) || "09:00"
-        : modal.defaultTime || nextPlanTime(items, initialPlaceDay)
-      : "09:00",
-  );
-  const placeIsFirst =
-    modal.type === "place" &&
-    !items.some(
-      (item) =>
-        item.id !== modal.item?.id &&
-        item.day_number === placeDay &&
-        (item.start_time || "99:99").slice(0, 5) < placeStartTime,
-    );
-  const amount = (f: FormData, name: string) =>
-    Number(String(f.get(name) || "0").replace(/,/g, ""));
-  function selectSummaryImage(file:File|null){
-    setSummaryImageFile(file);
-    setSummaryImageRemoved(file === null);
-    checkForChanges();
-  }
-  function closeMediaPreview(){
-    setMediaPreview(current=>{if(current?.temporary)URL.revokeObjectURL(current.url);return null});
-  }
-  function openStoredDocument(document:TimelineDocument){
-    if(!trip)return;
-    setMediaPreview({url:`/api/trips/${trip.id}/documents/${document.id}/file`,title:document.title,mimeType:document.mime_type,temporary:false});
-  }
-  function openPendingDocument(document:PendingTimelineDocument){
-    setMediaPreview({url:URL.createObjectURL(document.file),title:document.title,mimeType:document.file.type,temporary:true});
-  }
-  function askRemovePendingDocument(document:PendingTimelineDocument){
-    setFileRemovalConfirmation({title:`นำ “${document.title}” ออกจากลิสต์?`,description:"ไฟล์นี้จะไม่ถูกอัปโหลดเมื่อกดบันทึก",confirmLabel:"นำออก",onConfirm:()=>setPendingTimelineDocuments(current=>current.filter(item=>item.id!==document.id))});
-  }
-  function askRemoveExistingDocument(document:TimelineDocument){
-    setFileRemovalConfirmation({title:`ลบ “${document.title}”?`,description:"ไฟล์นี้จะถูกลบออกจากรายการอย่างถาวร",confirmLabel:"ลบไฟล์",onConfirm:()=>removeExistingDocument(document.id)});
-  }
-  function addPendingDocument(){
-    const title=documentTitle.trim();
-    if(!title||!documentFile){setError("กรุณาตั้งชื่อและเลือกเอกสาร");return}
-    setPendingTimelineDocuments(current=>[...current,{id:crypto.randomUUID(),title,file:documentFile}]);
-    setDocumentTitle("");
-    setDocumentFile(null);
-    if(documentInputRef.current)documentInputRef.current.value="";
-    setError("");
-    checkForChanges();
-  }
-  async function removeExistingDocument(documentId:string){
-    if(!trip)return;
-    setDocumentDeletingId(documentId);
-    try{
-      const response=await fetch(`/api/trips/${trip.id}/documents/${documentId}`,{method:"DELETE"});
-      const body=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(body.error||"ลบเอกสารไม่สำเร็จ");
-      setTimelineDocuments(current=>current.filter(document=>document.id!==documentId));
-      invalidateClientResourcesContaining(`trip:${trip.id}:`);
-      await onDocumentsChanged();
-    }catch(reason){setError(reason instanceof Error?reason.message:"ลบเอกสารไม่สำเร็จ")}
-    finally{setDocumentDeletingId(null)}
-  }
-  async function handle(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    if (
-      modal.type === "trip" &&
-      modal.trip?.has_flights &&
-      f.get("hasFlights") !== "true" &&
-      !flightDisableConfirmed.current
-    ) {
-      setConfirmDisableFlights(true);
-      return;
-    }
-    setSaving(true);
-    setError("");
-    try {
-      if (modal.type === "trip") {
-        if (!tripDestinations.length) throw new Error("กรุณาเลือกเมืองหรือจังหวัดอย่างน้อย 1 แห่ง");
-        const missingCountry = countryCodes.find(code => !tripDestinations.some(place => place.countryCode === code));
-        if (missingCountry) throw new Error(`กรุณาเลือกเมืองใน${countryByCode(missingCountry)?.nameTh}อย่างน้อย 1 แห่ง หรือเอาประเทศนี้ออก`);
-        const coverImageUrls = await uploadTripCovers(coverDrafts);
-        const coverImageUrl = coverImageUrls[0];
-        let summaryImageUrl=summaryImageRemoved?null:modal.trip?.summary_image_url||null;
-        if(summaryImageFile){
-          const upload=new FormData();upload.set("file",summaryImageFile);upload.set("purpose","trip-plan");
-          const response=await fetch("/api/uploads",{method:"POST",body:upload});
-          const result=await response.json();
-          if(!response.ok)throw new Error(result.error||"อัปโหลดรูป Plan ไม่สำเร็จ");
-          summaryImageUrl=result.url;
-        }
-        await submit({
-          name: f.get("name"),
-          note: String(f.get("note") || "").trim(),
-          countryCode: f.get("countryCode"),
-          countryCodes,
-          locationIds: tripDestinations.map((destination) => destination.id),
-          googlePhotosUrl: String(f.get("googlePhotosUrl") || "").trim(),
-          outboundDate: f.get("outboundDate"),
-          outboundTime: f.get("outboundTime"),
-          returnDate: f.get("returnDate"),
-          returnTime: f.get("returnTime"),
-          budgetThb: amount(f, "budgetThb"),
-          shoppingBudgetThb: amount(f, "shoppingBudgetThb"),
-          hasFlights: f.get("hasFlights") === "true",
-          coverImageUrl,
-          coverImageUrls,
-          summaryImageUrl,
-        });
-      }
-      if (modal.type === "place") {
-        if(renamedDocuments.some(document=>!documentTitleDrafts[document.id].trim()))throw new Error("กรุณาตั้งชื่อเอกสาร");
-        let imageUrl=timelineImageRemoved?null:modal.item?.image_url||null;
-        if(timelineImageFile){
-          const upload=new FormData();upload.set("file",timelineImageFile);
-          const response=await fetch("/api/uploads",{method:"POST",body:upload});
-          const result=await response.json();
-          if(!response.ok)throw new Error(result.error||"อัปโหลดรูปสถานที่ไม่สำเร็จ");
-          if(typeof result.url!=="string"||!result.url)throw new Error("ไม่พบ URL ของรูปที่อัปโหลด");
-          imageUrl=result.url;
-        }
-        const stagedTimelineDocuments=[...pendingTimelineDocuments];
-        if(documentFile){
-          const title=documentTitle.trim();
-          if(!title)throw new Error("กรุณาตั้งชื่อเอกสาร");
-          stagedTimelineDocuments.push({id:crypto.randomUUID(),title,file:documentFile});
-        }
-        const startTime = String(f.get("startTime"));
-        const hour = Number(startTime.slice(0, 2));
-        const timeSlot =
-          hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
-        const saved=modal.item||!persistedNewPlaceId?await submit({
-            placeName: f.get("placeName"),
-            address: f.get("address"),
-            transportMode: placeIsFirst
-              ? undefined
-              : f.get("transportMode"),
-            transportNote: f.get("transportNote"),
-            imageUrl,
-            costItems: modal.item?.cost_items || [],
-            dayNumber: Number(f.get("dayNumber")),
-            timeSlot,
-            startTime,
-          }) as Itinerary:null;
-        const itineraryId=saved?.id||persistedNewPlaceId||modal.item?.id;
-        if(!modal.item&&saved?.id)setPersistedNewPlaceId(saved.id);
-        if(trip && renamedDocuments.length){
-          for(const document of renamedDocuments){
-            const title=documentTitleDrafts[document.id].trim();
-            const response=await fetch(`/api/trips/${trip.id}/documents/${document.id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({title})});
-            const body=await response.json();
-            if(!response.ok)throw new Error(body.error||"แก้ชื่อเอกสารไม่สำเร็จ");
-            setTimelineDocuments(current=>current.map(item=>item.id===document.id?{...item,title}:item));
-          }
-          invalidateClientResourcesContaining(`trip:${trip.id}:`);
-          await onDocumentsChanged();
-        }
-        if(trip&&itineraryId&&stagedTimelineDocuments.length){
-          for(const document of stagedTimelineDocuments){
-            await uploadTimelineDocument(trip.id,itineraryId,document);
-            setPendingTimelineDocuments(current=>current.filter(item=>item.id!==document.id));
-          }
-          invalidateClientResourcesContaining(`trip:${trip.id}:`);
-          await onDocumentsChanged();
-        }
-      }
-      close("saved");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "บันทึกไม่สำเร็จ");
-      setSaving(false);
-    }
-  }
-  const title = t(
-    modal.type === "trip"
-      ? modal.trip
-        ? "แก้ไขทริป"
-        : "สร้างทริปใหม่"
-      : modal.item
-        ? "แก้ไขรายการ"
-        : "เพิ่มแผนเที่ยว",
-  );
-  const transportOptions = [
-    "เดิน",
-    "รถไฟ",
-    "รถยนต์",
-    "รถบัส",
-    "แท็กซี่",
-    "เครื่องบิน",
-    "เรือ",
-  ];
-  return (
-    <>
-      <BottomSheet
-        title={title}
-        subtitle={t(modal.type === "trip" ? "จัดการข้อมูลและรายละเอียดของทริป" : "จัดการรายละเอียดของรายการใน Timeline")}
-        closeLabel={t("ยกเลิก")}
-        onClose={() => close()}
-        onSubmit={handle}
-        formRef={formRef}
-        onChange={checkForChanges}
-        busy={saving}
-        backdropClassName="trip-modal-backdrop"
-        backdropRef={modalBackdropRef}
-        submitLabel={t(saving ? "กำลังบันทึก…" : "บันทึก")}
-        submitDisabled={saving || (!hasChanges && !coversChanged && !summaryImageFile && !summaryImageRemoved && !timelineImageFile && !timelineImageRemoved && !documentFile && pendingTimelineDocuments.length===0 && renamedDocuments.length===0)}
-        onDelete={canDeleteCurrent && ((modal.type === "place" && modal.item) || (modal.type === "trip" && modal.trip)) ? () => setPendingDelete(true) : undefined}
-        deleteDisabled={saving}
-        deleteLabel={t(modal.type === "trip" ? "ลบทริป" : "ลบรายการ")}
-      >
-        <div className="form-grid">
-          {modal.type === "trip" && (
-            <>
-              <TripCoverPicker value={coverDrafts} onChange={(value) => { setCoverDrafts(value); setCoversChanged(true); }} />
-              <div className="field">
-                <label>{t("ชื่อทริป")}</label>
-                <TripNameInput defaultValue={modal.trip?.name || modal.preset?.destination} />
-              </div>
-              <TripCountryPicker
-                selected={countryCodes}
-                onChange={(nextCountryCodes) => {
-                  setCountryCodes(nextCountryCodes);
-                  setTripDestinations(current => current.filter(item => nextCountryCodes.includes(item.countryCode)));
-                  window.setTimeout(checkForChanges, 0);
-                }}
-              />
-              <TripDestinationPicker
-                countryCode={countryCode}
-                countryCodes={countryCodes}
-                selected={tripDestinations}
-                onChange={(next) => {
-                  setTripDestinations(next);
-                  window.setTimeout(checkForChanges, 0);
-                }}
-              />
-              <TripNoteField defaultValue={modal.trip?.note || modal.preset?.note || ""} />
-              <div className="form-row trip-photos-flight-row">
-              <div className="field">
-                <label>{t("ลิงก์โฟลเดอร์ Google Photos")}</label>
-                <input
-                  name="googlePhotosUrl"
-                  type="url"
-                  inputMode="url"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  defaultValue={modal.trip?.google_photos_url || ""}
-                  placeholder="https://photos.app.goo.gl/..."
-                />
-              </div>
-              <div className="field">
-                <label>{t("เที่ยวบิน")}</label>
-                <label className="trip-flight-checkbox">
-                  <input name="hasFlights" type="checkbox" value="true" defaultChecked={Boolean(modal.trip?.has_flights)} />
-                  <span className="split-checkmark" aria-hidden="true" />
-                  <span className="trip-flight-option-icon" aria-hidden="true"><Plane size={23} /></span>
-                  <strong>{t("มีเที่ยวบิน")}</strong>
-                </label>
-              </div>
-              </div>
-              <div className="form-row flight-datetime-row">
-                <div className="field">
-                  <label>{t("วันเดินทางไป")}</label>
-                  <NativeDateTimeInput
-                    name="outboundDate"
-                    type="date"
-                    required
-                    defaultValue={initialOutboundDate}
-                    value={outboundDate}
-                    onValueChange={(value) => {
-                      setOutboundDate(value);
-                      setReturnDate(value);
-                    }}
-                    label={t("วันเดินทางไป")}
-                  />
-                </div>
-                <div className="field">
-                  <label>{t("เวลาเดินทางไป")}</label>
-                  <NativeDateTimeInput
-                    name="outboundTime"
-                    type="time"
-                    required
-                    defaultValue={modal.trip ? localTime(modal.trip.outbound_departure_at, "08:00") : "08:00"}
-                    label={t("เวลาเดินทางไป")}
-                  />
-                </div>
-              </div>
-              <div
-                className={`form-row flight-datetime-row ${outboundDate ? "" : "disabled-row"}`}
-              >
-                <div className="field">
-                  <label>{t("วันเดินทางกลับ")}</label>
-                  <NativeDateTimeInput
-                    name="returnDate"
-                    type="date"
-                    required
-                    defaultValue={initialReturnDate}
-                    value={returnDate}
-                    onValueChange={setReturnDate}
-                    min={outboundDate || undefined}
-                    disabled={!outboundDate}
-                    label={t("วันเดินทางกลับ")}
-                  />
-                </div>
-                <div className="field">
-                  <label>{t("เวลาเดินทางกลับ")}</label>
-                  <NativeDateTimeInput
-                    name="returnTime"
-                    type="time"
-                    required
-                    defaultValue={localTime(
-                      modal.trip?.return_departure_at,
-                      "18:00",
-                    )}
-                    disabled={!outboundDate}
-                    label={t("เวลาเดินทางกลับ")}
-                  />
-                </div>
-              </div>
-              <div className="form-row budget-row">
-                <div className="field">
-                  <label>{t("งบหลัก (THB)")}</label>
-                  <MoneyInput
-                    name="budgetThb"
-                    required
-                    defaultValue={modal.trip?.budget_thb || 0}
-                  />
-                </div>
-                <div className="field">
-                  <label>{t("งบ Shopping ของฉัน (THB)")}</label>
-                  <MoneyInput
-                    name="shoppingBudgetThb"
-                    required
-                    defaultValue={modal.trip?.shopping_budget_thb || 0}
-                  />
-                </div>
-              </div>
-              <section className="trip-plan-image-editor">
-                <div className="trip-plan-image-head">
-                  <div><strong>{t("รูป Plan รวม")}</strong><small>{t("ไม่บังคับ · เพิ่มได้หนึ่งรูป และเปลี่ยนหรือลบได้ภายหลัง")}</small></div>
-                </div>
-                <CoverImagePicker
-                  key={`summary-image-${modal.trip?.id || "new"}`}
-                  existingUrl={modal.trip?.summary_image_url}
-                  variant="portrait"
-                  removable
-                  onChange={selectSummaryImage}
-                />
-              </section>
-            </>
-          )}
-          {modal.type === "place" && (
-            <>
-              <CoverImagePicker
-                key={`timeline-image-${placeSource?.id || "new"}`}
-                existingUrl={placeSource?.image_url}
-                variant="square"
-                removable
-                onChange={(file)=>{
-                  setTimelineImageFile(file);
-                  setTimelineImageRemoved(file === null);
-                  checkForChanges();
-                }}
-              />
-              {(placeSource || selectedLocationImage !== undefined || timelineImageFile) && (
-                <p
-                  className={`timeline-location-image-status ${hasOwnTimelineImage ? "is-own-image" : inheritedImageUrl ? "has-image" : "uses-default"}`}
-                  role="status"
-                >
-                  {hasOwnTimelineImage || inheritedImageUrl ? <Images size={15} /> : <ImagePlus size={15} />}
-                  <span>
-                    {hasOwnTimelineImage
-                      ? timelineImageFollowers > 0
-                        ? `รูปต้นทางของโลเคชันนี้ · อีก ${timelineImageFollowers} รายการที่ยังไม่มีรูปของตัวเองจะเปลี่ยนตามเมื่อเปลี่ยนรูปนี้`
-                        : "รูปของรายการนี้เอง · จะไม่เปลี่ยนตามรูปจากรายการอื่น"
-                      : inheritedImageUrl
-                        ? `ใช้รูปจาก ${inheritedImageSource?.place_name || "โลเคชันนี้"} · หากรูปต้นทางเปลี่ยน รายการนี้จะเปลี่ยนตาม จนกว่าจะเพิ่มรูปของตัวเอง`
-                        : "โลเคชันนี้ยังไม่มีรูป ระบบจะใช้รูปเริ่มต้น"}
-                  </span>
-                </p>
-              )}
-              <div className="form-row">
-                <div className="field">
-                  <label>{t("วัน")}</label>
-                  <select
-                    name="dayNumber"
-                    required
-                    value={placeDay}
-                    onChange={(event) => {
-                      const nextDay = Number(event.target.value);
-                      setPlaceDay(nextDay);
-                      if (!modal.item)
-                        setPlaceStartTime(nextPlanTime(items, nextDay));
-                    }}
-                  >
-                    {Array.from(
-                      { length: trip?.total_days || 1 },
-                      (_, index) => index + 1,
-                    ).map((number) => (
-                      <option key={number} value={number}>
-                        Day {displayTripDay(trip, number)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label>{t("เวลา")}</label>
-                  <NativeDateTimeInput
-                    name="startTime"
-                    type="time"
-                    required
-                    defaultValue={placeStartTime}
-                    value={placeStartTime}
-                    onValueChange={setPlaceStartTime}
-                    label={t("เวลาเริ่มรายการ")}
-                  />
-                </div>
-              </div>
-              <p className="field-hint">
-                {t(
-                  "เปลี่ยนแผนได้ทุกเมื่อ ระบบจะย้ายรายการไปยังวันที่เลือกและเรียงตามเวลาให้อัตโนมัติ",
-                )}
-              </p>
-              <div className="field">
-                <label>{t("ชื่อรายการ")}</label>
-                <input
-                  name="placeName"
-                  required
-                  value={placeName}
-                  onChange={(event) => setPlaceName(event.target.value)}
-                />
-              </div>
-              <TripLocationInput
-                key={`${modal.item ? "edit" : "new"}-${placeSource?.id || "location"}`}
-                items={items}
-                currentItem={placeSource}
-                onSelectPlace={(item) => {
-                  const imageSource = timelineLocationImageSource(
-                    items,
-                    item.address,
-                    placeSource?.id,
-                  );
-                  setSelectedLocationImage(
-                    imageSource?.accommodation_image_url ||
-                      imageSource?.image_url ||
-                      imageSource?.location_image_url ||
-                      null,
-                  );
-                  setLocationAddressEdited(Boolean(
-                    placeSource &&
-                    item.address?.trim().toLocaleLowerCase().replace(/\s+/g, " ") !==
-                      placeSource.address?.trim().toLocaleLowerCase().replace(/\s+/g, " "),
-                  ));
-                  requestAnimationFrame(checkForChanges);
-                }}
-                onAddressChange={() => {
-                  setSelectedLocationImage(undefined);
-                  setLocationAddressEdited(true);
-                }}
-              />
-              {!placeIsFirst && (
-                <div className="field">
-                  <label>{t("วิธีเดินทางมาที่นี่")}</label>
-                  <select
-                    name="transportMode"
-                    defaultValue={
-                      placeSource?.transport_mode ||
-                      (modal.defaultTime && trip?.country_code === "TH"
-                        ? "รถยนต์"
-                        : "")
-                    }
-                  >
-                    <option value="">{t("- / ไม่ระบุ")}</option>
-                    {transportOptions.map((option) => (
-                      <option key={option} value={option}>
-                        {t(option)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              <div className="field">
-                <label>{t("รายละเอียด")}</label>
-                <textarea
-                  name="transportNote"
-                  rows={3}
-                  defaultValue={placeSource?.transport_note || ""}
-                  placeholder={t("รายละเอียดร้าน การเดินทาง หรือสิ่งที่ต้องจำ")}
-                />
-              </div>
-              <section className="timeline-document-editor">
-                <div className="timeline-document-heading"><div><strong>{t("เอกสารแนบ")}</strong><small>{t("เพิ่มรูปหรือ PDF พร้อมตั้งชื่อไฟล์")}</small></div></div>
-                {documentsLoading?<FetchSkeleton rows={2} label={t("กำลังโหลดเอกสาร…")} />:null}
-                {(timelineDocuments.length>0||pendingTimelineDocuments.length>0)&&<div className="timeline-document-list">
-                  {timelineDocuments.map(document=><div className="timeline-document-row" key={document.id}><TimelineDocumentThumbnail url={`/api/trips/${trip?.id}/documents/${document.id}/file`} title={document.title} mimeType={document.mime_type} onClick={()=>openStoredDocument(document)}/><label className="timeline-document-name"><span className="sr-only">{t("ชื่อไฟล์")}</span><input aria-label={`${t("ชื่อไฟล์")} ${document.original_filename}`} value={documentTitleDrafts[document.id]??document.title} onChange={event=>setDocumentTitleDrafts(current=>({...current,[document.id]:event.target.value}))} readOnly={!canDeleteCurrent} maxLength={180} required /></label>{canDeleteCurrent?<button type="button" disabled={documentDeletingId===document.id} onClick={()=>askRemoveExistingDocument(document)} aria-label={t("ลบเอกสาร")}><Trash2 size={15}/></button>:null}</div>)}
-                  {pendingTimelineDocuments.map(document=><div className="timeline-document-row is-pending" key={document.id}><PendingTimelineDocumentThumbnail document={document} onClick={()=>openPendingDocument(document)}/><button type="button" className="timeline-document-open" onClick={()=>openPendingDocument(document)}><strong>{document.title}</strong><small>{t("พร้อมอัปโหลดเมื่อกดบันทึก")}</small></button><button type="button" onClick={()=>askRemovePendingDocument(document)} aria-label={t("นำออกจากลิสต์")}><Trash2 size={15}/></button></div>)}
-                </div>}
-                <div className="field"><label>{t("ชื่อไฟล์")}</label><input value={documentTitle} onChange={event=>setDocumentTitle(event.target.value)} maxLength={180} placeholder={t("เช่น ใบจองโรงแรม")}/></div>
-                <DocumentFilePicker fileName={documentFile?.name||""} inputRef={documentInputRef} onFileChange={file=>{setDocumentFile(file);if(file&&!documentTitle.trim())setDocumentTitle(file.name.replace(/\.[^.]+$/,"").slice(0,180))}} selectedNote={t("พร้อมอัปโหลดเมื่อกดบันทึก")}/>
-                <button className="secondary-btn timeline-document-add" type="button" onClick={addPendingDocument} disabled={!documentFile||!documentTitle.trim()}><Plus size={16}/>{t("เพิ่มในลิสต์")}</button>
-              </section>
-            </>
-          )}
-        </div>
-      </BottomSheet>
-      {error && (
-        <FormErrorDialog
-          title={modal.type === "trip" ? "บันทึกการแก้ไขทริปไม่สำเร็จ" : "ดำเนินการไม่สำเร็จ"}
-          description={error}
-          onClose={() => setError("")}
-        />
-      )}
-      {canDeleteCurrent && pendingDelete && modal.type === "place" && modal.item && (
-        <ConfirmDialog
-          confirmation={{
-            title: `ลบ “${modal.item.place_name}”?`,
-            description:
-              "รายการนี้ รวมถึงรายละเอียดและราคาที่บันทึกไว้จะถูกลบออกจาก Timeline",
-            confirmLabel: "ลบรายการ",
-            onConfirm: async () => {
-              await deleteItem(modal.item!);
-              setPendingDelete(false);
-              close();
-            },
-          }}
-          close={() => setPendingDelete(false)}
-        />
-      )}{" "}
-      {confirmDisableFlights && modal.type === "trip" && modal.trip && (
-        <ConfirmDialog
-          confirmation={{
-            title: "ปิดการเดินทางแบบมีเที่ยวบิน?",
-            description:
-              "ข้อมูลเที่ยวบิน ผู้โดยสาร รายการ Timeline ค่าใช้จ่ายตั๋ว ข้อมูลประกัน และไฟล์ประกันที่เชื่อมไว้จะถูกลบถาวร",
-            confirmLabel: "ปิดและลบข้อมูล",
-            onConfirm: () => {
-              flightDisableConfirmed.current = true;
-              setConfirmDisableFlights(false);
-              window.setTimeout(() => formRef.current?.requestSubmit(), 0);
-            },
-          }}
-          close={() => setConfirmDisableFlights(false)}
-        />
-      )}
-      {canDeleteCurrent && pendingDelete && modal.type === "trip" && modal.trip && (
-        <ConfirmDialog
-          confirmation={{
-            title: `ลบทริป “${modal.trip.name}”?`,
-            description:
-              "แผนเที่ยว ค่าใช้จ่าย และข้อมูลทั้งหมดในทริปนี้จะถูกลบถาวร",
-            confirmLabel: "ลบทริป",
-            onConfirm: async () => {
-              await deleteTrip(modal.trip!);
-              setPendingDelete(false);
-              close();
-            },
-          }}
-          close={() => setPendingDelete(false)}
-        />
-      )}
-      {fileRemovalConfirmation&&<ConfirmDialog confirmation={fileRemovalConfirmation} close={()=>setFileRemovalConfirmation(null)}/>}
-      {mediaPreview&&<AttachmentPreviewOverlay preview={mediaPreview} onClose={closeMediaPreview}/>}
-    </>
-  );
-}
-
+const ModalForm = dynamic(() => import("./trip-editor").then(m => m.ModalForm), { loading: () => <div className="route-progress" role="progressbar" aria-label="กำลังเปิด" /> });
 export function BNTripApp({
+  offlineSettings,
+  updateSettings,
   authenticated = false,
   demo = false,
   storageAdmin = false,
@@ -9930,6 +6084,7 @@ export function BNTripApp({
   initialTrip,
   initialItineraries,
   initialTripCards,
+  initialCards,
   initialTripFilters = {
     status: "",
     type: "",
@@ -9942,6 +6097,8 @@ export function BNTripApp({
   initialTripDirectory,
   initialTripPreset,
 }: {
+  offlineSettings?: (english: boolean) => ReactNode;
+  updateSettings?: (english: boolean) => ReactNode;
   authenticated?: boolean;
   demo?: boolean;
   storageAdmin?: boolean;
@@ -9968,8 +6125,9 @@ export function BNTripApp({
   initialTrip?: Trip | null;
   initialItineraries?: Itinerary[];
   initialTripCards?: PaymentCard[];
+  initialCards?: PaymentCard[];
   initialTripFilters?: TripFilters;
-  initialTripDirectory?: { items: Trip[]; total: number; years: number[]; filterMembers?: TripFilterMember[]; hasMore: boolean; statusCounts?: Record<TripStatus,number> };
+  initialTripDirectory?: { items: Trip[]; total: number; years: number[]; hasMore: boolean; statusCounts?: Record<TripStatus,number> };
   initialTripPreset?: TripCreationPreset | null;
 }) {
   const initialDashboardTrips = initialDashboard
@@ -10023,7 +6181,7 @@ export function BNTripApp({
   const [itineraries, setItineraries] = useState<Itinerary[]>(() =>
     initialItineraries || (tripId ? itineraryCache.get(tripId) || [] : []),
   );
-  const [cards, setCards] = useState<PaymentCard[]>([]);
+  const [cards, setCards] = useState<PaymentCard[]>(() => Array.isArray(initialCards) ? initialCards : []);
   const [tripCards, setTripCards] = useState<PaymentCard[]>(
     initialTripCards || [],
   );
@@ -10038,7 +6196,38 @@ export function BNTripApp({
     (page === "dashboard" && !initialDashboard) ||
       (["trip", "timeline", "expenses"].includes(page) && !cachedSelected),
   );
-  const [activeDay, setActiveDay] = useState(1);
+  const timelineTrip = page === "trip" || page === "timeline" ? selected : null;
+  const [activeDay, setActiveDay] = useState(() => {
+    if (!timelineTrip) return 1;
+    const now = new Date();
+    const fallback = tripHasEnded(timelineTrip, now) ? 1 : tripDayAt(timelineTrip, now) ?? 1;
+    return Math.max(1, Math.min(timelineTrip.total_days, timelinePosition(timelineTrip.id)?.day ?? fallback));
+  });
+  useLayoutEffect(() => {
+    if (!timelineTrip) return;
+    const day = Math.max(1, Math.min(activeDay, timelineTrip.total_days));
+    if (day !== activeDay) setActiveDay(day);
+    rememberTimeline(timelineTrip.id, { day });
+  }, [timelineTrip, activeDay]);
+  useReopenDraft("trip",modal?.type==="trip"?modal.trip?.id||"new":undefined,id=>{
+    if(demo||modal||loading)return false;
+    const trip=selected?.id===id?selected:trips.find(t=>t.id===id);
+    if(!trip&&id!=="new")return false;
+    setModal({type:"trip",trip});return true;
+  });
+  useReopenDraft("cost",modal?.type==="cost"?costDraftId(modal):undefined,id=>{
+    if(!selected||demo||modal||loading)return false;
+    const [itemId,index]=id.split(":");
+    const item=itineraries.find(i=>i.id===itemId);
+    if((!item&&itemId!=="new")||(index!=="new"&&!item?.cost_items[Number(index)]))return false;
+    setModal({type:"cost",item,costIndex:index==="new"?undefined:Number(index)});return true;
+  });
+  useReopenDraft("place",modal?.type==="place"?modal.item?.id||"new":undefined,id=>{
+    if(!selected||demo||modal||loading)return false;
+    const item=itineraries.find(i=>i.id===id);
+    if(!item&&id!=="new")return false;
+    setModal({type:"place",item});return true;
+  });
   const [dashboardCounts, setDashboardCounts] = useState<DashboardCounts>(
     cachedDashboardSnapshot?.counts ||
       initialDashboard?.counts || { total: 0, ongoing: 0, upcoming: 0, past: 0 },
@@ -10084,9 +6273,32 @@ export function BNTripApp({
       setTripRevision(value => value + 1);
       router.refresh();
     };
+    const synced = () => {
+      tripListCache = null;
+      dashboardSnapshotCache = null;
+      itineraryCache.clear();
+    };
+    const travelUpdated = (event: Event) => {
+      const data = (event as CustomEvent<{initialTrip:Trip;initialItineraries:Itinerary[];initialTripCards:PaymentCard[]}>).detail;
+      if (!data.initialTrip) return;
+      const id = data.initialTrip.id;
+      invalidateClientResourcesContaining(`trip:${id}:`);
+      if (id !== tripId) return;
+      tripListCache = [data.initialTrip, ...(tripListCache || []).filter(item=>item.id!==id)];
+      cacheItinerary(id,data.initialItineraries);
+      setSelected(data.initialTrip);
+      setItineraries(old => reuseStops(old, data.initialItineraries));
+      setTripCards(data.initialTripCards || []);
+    };
+    window.addEventListener("routerao:travel-updated", travelUpdated);
+    window.addEventListener("routerao:synced", synced);
     window.addEventListener(ACCOUNT_UPDATED_EVENT, changed);
-    return () => window.removeEventListener(ACCOUNT_UPDATED_EVENT, changed);
-  }, [router]);
+    return () => {
+      window.removeEventListener("routerao:travel-updated", travelUpdated);
+      window.removeEventListener("routerao:synced", synced);
+      window.removeEventListener(ACCOUNT_UPDATED_EVENT, changed);
+    };
+  }, [router,tripId]);
   useEffect(() => {
     if (initialDashboard) {
       setDashboardFavoriteTrips(dashboardSnapshotCache?.favoriteTrips || initialDashboard.favoriteTrips || []);
@@ -10121,7 +6333,7 @@ export function BNTripApp({
       ];
     }
     if (tripId && initialItineraries)
-      itineraryCache.set(tripId, initialItineraries);
+      cacheItinerary(tripId, initialItineraries);
   }, [initialDashboard, initialItineraries, initialTrip, tripId]);
   useEffect(() => {
     const syncCachedReviews = () => {
@@ -10163,14 +6375,23 @@ export function BNTripApp({
   useEffect(() => {
     if (!authenticated || page !== "settings") return;
     let active = true;
-    fetch("/api/cards")
+    fetch("/api/cards",{headers:{"X-Tab-Read":"1"}})
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error);
-        if (active) setCards(Array.isArray(data) ? data : []);
+        if (!active || !Array.isArray(data)) return;
+        // WebKit lacks scroll anchoring. Keep the bottom actions in place
+        // when a first load adds saved cards above the visible viewport.
+        const grid = document.querySelector('[data-screen="/settings"]:not([inert]) .payment-settings-card');
+        const pinned = grid && scrollY > 0 &&
+          document.documentElement.scrollHeight - innerHeight - scrollY <= 2;
+        if (pinned) {
+          flushSync(() => setCards(data));
+          window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+        } else setCards(data);
       })
       .catch(() => {
-        if (active) setCards([]);
+        // A failed background read must not collapse the cached card list.
       });
     return () => {
       active = false;
@@ -10269,8 +6490,8 @@ export function BNTripApp({
       const response = await fetch(`/api/trips/${selected.id}/itineraries`);
       const data = await response.json();
       const rows: Itinerary[] = Array.isArray(data) ? data : [];
-      itineraryCache.set(selected.id, rows);
-      if (active) setItineraries(rows);
+      cacheItinerary(selected.id, rows);
+      if (active) setItineraries(old => reuseStops(old, rows));
     })().catch(() => {
       if (active) setItineraries([]);
     });
@@ -10449,7 +6670,7 @@ export function BNTripApp({
       });
       setTripRevision((value) => value + 1);
       invalidateClientResource(workspaceResourceKey(saved.id, "documents"));
-      if (!modal.trip) itineraryCache.set(saved.id, []);
+      if (!modal.trip) cacheItinerary(saved.id, []);
       // Clear prefetched route data so badges reflect added/removed trip cities.
       router.refresh();
       if (modal.trip && data.hasFlights === false) {
@@ -10511,8 +6732,8 @@ export function BNTripApp({
               a.day_number - b.day_number ||
               (a.start_time || "99:99").localeCompare(b.start_time || "99:99"),
           );
-        const normalized = withoutFirstTransport(next);
-        itineraryCache.set(selected.id, normalized);
+        const normalized = reuseStops(old, withoutFirstTransport(next));
+        cacheItinerary(selected.id, normalized);
         return normalized;
       });
       setActiveDay(saved.day_number);
@@ -10533,7 +6754,7 @@ export function BNTripApp({
       const next = withoutFirstTransport(
         refreshed || old.filter((row) => row.id !== item.id),
       );
-      if (selected) itineraryCache.set(selected.id, next);
+      if (selected) cacheItinerary(selected.id, next);
       return next;
     });
     flash("ลบรายการออกจาก Timeline แล้ว");
@@ -10561,7 +6782,7 @@ export function BNTripApp({
       const next = withoutFirstTransport(
         old.map((row) => (row.id === saved.id ? saved : row)),
       );
-      if (selected) itineraryCache.set(selected.id, next);
+      if (selected) cacheItinerary(selected.id, next);
       return next;
     });
     return saved as Itinerary;
@@ -10703,8 +6924,8 @@ export function BNTripApp({
       );
       return next;
     });
-    itineraryCache.set(id, rows);
-    setItineraries(rows);
+    cacheItinerary(id, rows);
+    setItineraries(old => reuseStops(old, rows));
   }
   function updateTripReviewSummary(id: string, average: number, count: number) {
     tripReviewSummaryCache.set(id, { average, count });
@@ -10716,18 +6937,22 @@ export function BNTripApp({
     setSelected((current) => (current ? update(current) : current));
     setTrips((old) => old.map(update));
   }
-  const selectTrip = (trip: Trip, origin?: string) =>
+  const selectTrip = (trip: Trip, origin?: string) => {
+    const covers = tripCovers(trip);
+    prepareTripCover(trip.id, covers[timelinePosition(trip.id)?.cover ?? 0] ?? covers[0]);
     router.push(
       `/trips/${trip.id}${origin ? `?returnTo=${encodeURIComponent(origin)}` : ""}`,
     );
+  };
   const logout = async () => {
     await clearPrivateOfflineData();
     clearCurrentAccount();
     await fetch("/api/auth/logout", { method: "POST" });
     tripListCache = null;
     dashboardSnapshotCache = null;
-    tripInvitationsCache = null;
+
     nearbyFlightsCache = null;
+    nearbyReadAt = 0;
     itineraryCache.clear();
     location.href = "/";
   };
@@ -10736,11 +6961,13 @@ export function BNTripApp({
     index?: number,
     defaultDay?: number,
     returnToExpenseList?: () => void,
+    quickCategory?: string,
   ) => setModal({
     type: "cost",
     item,
     costIndex: index,
     defaultDay,
+    quickCategory,
     returnToExpenseList,
   });
   const protect =
@@ -10754,7 +6981,7 @@ export function BNTripApp({
     };
   // Directory routes own their request/error UI; unrelated page loading must
   // never prevent their component (and its recovery effect) from mounting.
-  const content = (loading && page !== "trips" && page !== "album") || (page === "dashboard" && refreshingDashboard) ? (
+  const content = (loading && page !== "trips" && page !== "album") ? (
     page === "dashboard" ? <HomeLoading /> : page === "trip" || page === "timeline" ? <TimelineSkeleton /> : <FetchSkeleton rows={4} />
   ) : page === "dashboard" ? (
     <Dashboard
@@ -10858,8 +7085,8 @@ export function BNTripApp({
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "โหลด Timeline ไม่สำเร็จ");
         const rows: Itinerary[] = Array.isArray(data) ? data : [];
-        itineraryCache.set(selected.id, rows);
-        setItineraries(rows);
+        cacheItinerary(selected.id, rows);
+        setItineraries(old => reuseStops(old, rows));
       }}
       notify={flash}
       initialWorkspaceTab={workspaceTab}
@@ -10896,6 +7123,8 @@ export function BNTripApp({
     />
   ) : page === "settings" ? (
     <SettingsScreen
+      offlineSettings={offlineSettings}
+      updateSettings={updateSettings}
       dark={dark}
       toggleTheme={toggleTheme}
       lang={lang}
@@ -10919,7 +7148,10 @@ export function BNTripApp({
           confirmLabel: "เคลียร์ทั้งหมด",
           busyLabel: "กำลังเคลียร์…",
           onConfirm: async () => {
-            await clearOfflineDocuments();
+            try{
+              const {clearWhenSynced}=await import("../../frontend/offline");
+              await clearWhenSynced(clearOfflineDocuments);
+            }catch(error){flash(error instanceof Error?error.message:"ล้างข้อมูลไม่ได้");return}
             flash("เคลียร์เอกสารออฟไลน์ทั้งหมดแล้ว");
           },
         })
@@ -10997,7 +7229,7 @@ export function BNTripApp({
       items={itineraries}
       close={(reason) => {
         const returnToIdeas = reason !== "saved" && modal.type === "trip" && !modal.trip && Boolean(modal.preset?.sourceIdeaId);
-        const scrollTimelineToTop = reason === "saved" && (page === "trip" || page === "timeline") && !(modal.type === "place" && modal.item);
+        const scrollTimelineToTop = reason === "saved" && (page === "trip" || page === "timeline") && modal.type !== "place";
         setModal(null);
         if (scrollTimelineToTop) scrollPageToTopAfterOverlay();
         if (returnToIdeas) router.push("/trip-ideas");
@@ -11024,13 +7256,7 @@ export function BNTripApp({
       <div
         className={`app-shell flow-shell ${page === "dashboard" ? "dashboard-page-shell" : ""} ${mainNavigationPage ? "main-nav-page-shell" : ""} ${page === "trip" || page === "expenses" ? "trip-page-shell" : ""} ${page === "timeline" ? "timeline-page-shell" : ""} ${demo ? "demo-mode" : ""}`}
       >
-        {toast && typeof document !== "undefined" && createPortal(
-          <div className="toast toast-success" role="status">
-            <CheckCircle2 size={17} />
-            {toast}
-          </div>,
-          document.body,
-        )}
+        {toast && typeof document !== "undefined" && <Toast>{toast}</Toast>}
         <main>
           {!tripNavigationPage && (
             <header className="mobile-head flow-header">
@@ -11041,13 +7267,11 @@ export function BNTripApp({
                   aria-label="เมนูหลัก"
                 >
                   {!mainNavigationPage && (
-                    <button className="icon-btn" onClick={() => router.push("/")} aria-label="หน้าแรก" title="หน้าแรก">
-                      <House size={18} />
-                    </button>
+                    <AppButton variant="toolbar" onClick={() => router.push("/")} aria-label="หน้าแรก" title="หน้าแรก"><House size={18} /></AppButton>
                   )}
                   {mainNavigationPage && (
                     <>
-                      {page !== "settings" ? <button className="icon-btn home-refresh-btn" type="button" onClick={() => {
+                      {page !== "settings" ? <RefreshButton busy={refreshingMainPage || refreshingAnalytics} label={label(refreshingMainPage || refreshingAnalytics ? "กำลังอัปเดต…" : "รีเฟรช")} onClick={() => {
                         if (page === "dashboard") void refreshDashboard();
                         else if (page === "trips") {
                           if (refreshingTripDirectory) return;
@@ -11059,9 +7283,7 @@ export function BNTripApp({
                           setRefreshingAnalytics(true);
                           void analyticsRefreshRef.current().finally(() => setRefreshingAnalytics(false));
                         } else router.refresh();
-                      }} disabled={refreshingMainPage || refreshingAnalytics} aria-label={label(refreshingMainPage || refreshingAnalytics ? "กำลังอัปเดต…" : "รีเฟรช")} title={label(refreshingMainPage || refreshingAnalytics ? "กำลังอัปเดต…" : "รีเฟรช")}>
-                        <RefreshCw className={refreshingMainPage || refreshingAnalytics ? "analytics-refresh-spinning" : ""} size={24} />
-                      </button> : null}
+                      }} /> : null}
                       <InvitationNotifications onChanged={async(result)=>{
                         if(result.invitation_type!=="trip"){
                           router.refresh();
@@ -11079,9 +7301,7 @@ export function BNTripApp({
                     </>
                   )}
                   {!mainNavigationPage && (
-                    <button className="icon-btn" onClick={() => router.push("/settings")} aria-label="ตั้งค่า" title="ตั้งค่า">
-                      <Settings2 size={18} />
-                    </button>
+                    <AppButton variant="toolbar" onClick={() => router.push("/settings")} aria-label="ตั้งค่า" title="ตั้งค่า"><Settings2 size={18} /></AppButton>
                   )}
                 </nav>
               </>
@@ -11100,10 +7320,10 @@ export function BNTripApp({
                   </small>
                 </span>
               </div>
-              <button type="button" onClick={requireLogin}>
+              <OnlineButton type="button" onClick={requireLogin}>
                 {label("เข้าสู่ระบบ")}
                 <ArrowRight size={14} />
-              </button>
+              </OnlineButton>
             </aside>
           )}
           <div className="route-content">
@@ -11121,3 +7341,12 @@ export function BNTripApp({
     </LanguageContext.Provider>
   );
 }
+
+export function cacheTripBudget(trip: Trip) {
+  tripListCache = [trip, ...(tripListCache || []).filter(row => row.id !== trip.id)];
+}
+export function clearImportedTripsCache() {
+  tripListCache = null;
+  dashboardSnapshotCache = null;
+}
+export { useT, LanguageContext, bahtFormat, TravelBadgesPage, TravelBadgeProgressCard, type CostItem, type TripMember, type ExpenseGuest, ownerLastTripMembers, tripDayLabel, localDate, displayTripDay, costSplitLabel, costSourceLabel, type CardBrand, CardBrandLogo, type AccountProfile, type Lang, translateUiText, AccountAvatar, type TripReview, type Collaborator, CollaboratorAvatar, type Modal, addDays, tripCardPaymentLabel, costDraftId, findPaymentCard, isLinkedExpense, MoneyInput, CURRENCY_OPTIONS, CashPaymentIcon, type PendingTimelineDocument, type TimelineDocument, DEFAULT_TRIP_COVER, timelineImageUsage, nextPlanTime, NativeDateTimeInput, localTime, TripLocationInput, timelineLocationImageSource, TimelineDocumentThumbnail, PendingTimelineDocumentThumbnail };

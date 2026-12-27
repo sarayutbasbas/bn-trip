@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#ff7412" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-routerao.png" />
+    <link rel="icon" href="/routerao-icon-192.png" />
+    <title>RouteRao</title>
+    <script>
+      try {
+        const art = localStorage.getItem("bn-art");
+        if (art && ["christmas","halloween","songkran","snow","beach","japan","china"].includes(art)) document.documentElement.dataset.art = art;
+        const syncIcons = () => {
+          const id = document.documentElement.dataset.art;
+          const mark = id && /^[a-z]+$/.test(id) ? "/theme-marks/" + id : "";
+          document.querySelector('link[rel="icon"]').href = mark ? mark + ".svg" : "/routerao-icon-192.png";
+          document.querySelector('link[rel="apple-touch-icon"]').href = mark ? mark + "-192.png" : "/apple-touch-icon-routerao.png";
+          document.querySelector('link[rel="manifest"]').href = mark ? mark + ".webmanifest" : "/manifest.webmanifest";
+        };
+        if (document.documentElement.dataset.art) syncIcons();
+        new MutationObserver(syncIcons).observe(document.documentElement, { attributeFilter:["data-art"] });
+        const theme = localStorage.getItem("bn-theme");
+        document.documentElement.classList.toggle(
+          "dark",
+          theme === "dark" ||
+            (!theme && matchMedia("(prefers-color-scheme: dark)").matches),
+        );
+      } catch {}
+    </script>
+    <style>
+      html[data-art="japan"] { --route-mark: url("/theme-marks/japan.svg"); }
+      html[data-art="china"] { --route-mark: url("/theme-marks/china.svg"); }
+      html[data-art="christmas"] { --route-mark: url("/theme-marks/christmas.svg"); }
+      html[data-art="halloween"] { --route-mark: url("/theme-marks/halloween.svg"); }
+      html[data-art="snow"] { --route-mark: url("/theme-marks/snow.svg"); }
+      html[data-art="beach"] { --route-mark: url("/theme-marks/beach.svg"); }
+      html[data-art="songkran"] { --route-mark: url("/theme-marks/songkran.svg"); }
+      html[data-art] #launch img { content: var(--route-mark); border-radius: 0; }
+      #launch {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483647;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background:
+          radial-gradient(circle at center, #ff812519, transparent 50%), #fffaf5;
+        color: #382313;
+        font: 600 24px system-ui;
+      }
+      .dark #launch {
+        background: #191817;
+        color: #fff;
+      }
+      #launch::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url("/images/routerao-launch.webp") center / cover;
+        opacity: 0.42;
+        mask-image: linear-gradient(
+          #000,
+          transparent 42%,
+          transparent 58%,
+          #000
+        );
+      }
+      .dark #launch::before {
+        opacity: 0.23;
+      }
+      #launch strong {
+        letter-spacing: -0.04em;
+        font-size: 30px;
+        font-weight: 800;
+      }
+      #launch img {
+        border-radius: 23%;
+        box-shadow: 0 10px 30px #df5d1526;
+      }
+      #launch a {
+        position: absolute;
+        bottom: 12%;
+        visibility: hidden;
+        animation: retry 0s 8s forwards;
+        font-size: 14px;
+      }
+      #launch i,
+      .route-progress {
+        height: 3px;
+        width: 88px;
+        border-radius: 6px;
+        background: linear-gradient(
+            90deg,
+            #ff81252b 25%,
+            #ff7615,
+            #ff81252b 75%
+          )
+          0/200% 100%;
+        animation: travel 1.2s infinite linear;
+      }
+      @keyframes retry {
+        to {
+          visibility: visible;
+        }
+      }
+      @keyframes travel {
+        to {
+          background-position: -200%;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #launch i,
+        .route-progress {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="vite-start" id="launch" role="status" aria-label="กำลังเปิดแอป">
+      <img src="/routerao-icon-192.png" width="76" alt="" /><strong
+        >RouteRao</strong
+      ><i></i><a href="">โหลดใหม่</a>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,61 @@
+// Run against the isolated Docker dev stack with Playwright installed.
+import { createRequire } from "node:module";
+import assert from "node:assert/strict";
+const require = createRequire(import.meta.url);
+const engine = process.argv[2] || "chromium";
+const browser = await require("playwright")[engine].launch({
+  executablePath: process.env.BROWSER_PATH || undefined,
+});
+try {
+  const context = await browser.newContext({
+    baseURL: "http://localhost:8011",
+    serviceWorkers: "block",
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  await context.addInitScript(() =>
+    Object.defineProperty(navigator, "standalone", { value: true }),
+  );
+
+  const p = await context.newPage();
+  p.setDefaultTimeout(12000);
+  await p.goto("/");
+  await p.locator(".local-login button").click();
+  await p.waitForSelector(".app-bottom-navigation-item");
+  await p.route("**/api/trips/*/collaborators", route=>route.fulfill({json:[]}));
+  await p.route("**/api/collaborators/recent", route=>route.fulfill({json:[]}));
+  let release;
+  const ready = new Promise(resolve=>{release=resolve});
+  await p.route("**/api/trips/*/expense-guests",async route=>{
+    await ready;
+    await route.fulfill({json:Array.from({length:30},(_,i)=>({id:String(i),name:"ทดสอบชื่อยาวมาก "+i,participant_type:i%2?"guest":"member"}))});
+  });
+  await p.goto("/trips");
+  await p.locator(".compact-trip-link").first().tap();
+  await p.locator(".shared-trip-avatars-header").first().tap();
+  const sheet = p.locator(".collaborators-sheet");
+  await sheet.waitFor();
+  await p.waitForTimeout(450);
+  const initial = await sheet.boundingBox();
+  release();
+  const chips = sheet.locator(".companion-chips > span");
+  await chips.first().waitFor();
+  const loaded = await sheet.boundingBox();
+  assert.ok(initial.height < 844 * .85 - 10, JSON.stringify(initial));
+  assert.ok(loaded.height > initial.height && loaded.height <= Math.ceil(844 * .85));
+  assert.ok(Math.abs(loaded.y + loaded.height - initial.y - initial.height) < 1);
+  const body = sheet.locator(".bottom-sheet-body");
+  assert.ok(await body.evaluate(el => {
+    el.scrollTop = el.scrollHeight;
+    return el.scrollTop > 0;
+  }));
+  for (const width of [320,390,430]){
+    await p.setViewportSize({width,height:844});
+    const [left,right] = await chips.evaluateAll(els=>els.slice(0,2).map(el=>[el.offsetWidth,el.offsetTop,el.scrollWidth,el.clientWidth]));
+    assert.equal(left[0],right[0]);
+    assert.equal(left[1],right[1]);
+    assert.equal(left[2],left[3]);
+  }
+  console.log(engine,"members passed");
+} finally {await browser.close()}

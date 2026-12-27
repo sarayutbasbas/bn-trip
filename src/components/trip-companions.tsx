@@ -1,7 +1,10 @@
 "use client";
 
+import { AppButton, ClearButton } from "@/src/components/ui/buttons";
+import { OnlineInput } from "@/src/components/online-controls";
 import { useEffect, useState } from "react";
-import { Mail, Plus, UserCheck, UserRound, UsersRound, X } from "lucide-react";
+import { AnimalAvatar } from "./ui/animal-avatar";
+import { Mail, Plus, UserCheck, UsersRound } from "lucide-react";
 import { useGuestRemoval } from "./guest-removal";
 import { EXPENSE_GUESTS_CHANGED_EVENT } from "./use-expense-guests";
 
@@ -56,12 +59,12 @@ export function TripCompanions({ id, idea = false, editable, mode, onChanged }: 
   return <section className="trip-companions">
     {editable && mode && <form className="companion-form" onSubmit={add}>
       <label htmlFor="companion-name">{mode === "member" ? "ชื่อสมาชิกที่ไม่มีอีเมล" : "ชื่อคนที่ไปด้วย"}</label>
-      <div><input id="companion-name" maxLength={120} placeholder="เช่น พ่อ แม่ หรือชื่อเพื่อน" value={name} onChange={event => setName(event.target.value)} required/><button type="submit" className="primary-btn" disabled={saving || !name.trim()} aria-label="เพิ่มชื่อผู้ร่วมทริป"><Plus size={19}/>{saving ? "กำลังเพิ่ม…" : "เพิ่ม"}</button></div>
+      <div><OnlineInput id="companion-name" maxLength={120} placeholder="เช่น พ่อ แม่ หรือชื่อเพื่อน" value={name} onChange={event => setName(event.target.value)} required/><AppButton onlineOnly variant="primary" type="submit" disabled={saving || !name.trim()} aria-label="เพิ่มชื่อผู้ร่วมทริป"><Plus size={19}/>{saving ? "กำลังเพิ่ม…" : "เพิ่ม"}</AppButton></div>
       <small>{mode === "member" ? `ไม่ส่งคำเชิญ แต่ถือเป็นสมาชิกและนับส่วนหารในยอดค่าใช้จ่าย${idea ? "เมื่อสร้างเป็นทริป" : "ทันที"}` : `ไม่ส่งคำเชิญและไม่มีสิทธิ์เข้าถึงทริป ใช้ชื่อนี้เลือกหารค่าใช้จ่ายและผู้จ่ายได้${idea ? "เมื่อสร้างเป็นทริป" : "ทันที"}`}</small>
     </form>}
     {error && <p role="alert" className="login-error">{error}</p>}
     {(people.length > 0 || Boolean(mode)) && <><h3>คนที่ไปด้วย <small>ไม่ใช้บัญชี · {people.length} คน</small></h3>
-      {loading ? <p role="status">กำลังโหลดรายชื่อ…</p> : people.length ? <div className="companion-chips">{people.map(person => <span key={person.id} className={person.participant_type === "member" ? "is-offline-member" : ""}>{person.participant_type === "member" ? <UserCheck size={20}/> : <UserRound size={20}/>}<span>{person.name}<small>{person.participant_type === "member" ? "สมาชิก · นับค่าใช้จ่าย" : "ผู้ร่วมทริปแบบเพิ่มชื่อ"}</small></span>{editable && <button type="button" className="companion-remove" aria-label={`ลบ ${person.name}`} disabled={Boolean(removal.deletingId)} onClick={() => removal.requestRemoval(person)}><X size={16}/></button>}</span>)}</div> : <p className="collaborator-empty">เพิ่มชื่อคนที่ไปด้วยได้เลย</p>}</>}
+      {loading ? <p role="status">กำลังโหลดรายชื่อ…</p> : people.length ? <div className="companion-chips">{people.map(person => <span key={person.id} className={person.participant_type === "member" ? "is-offline-member" : ""}><AnimalAvatar id={person.id}/><span>{person.name}<small>{person.participant_type === "member" ? "สมาชิก · นับค่าใช้จ่าย" : "ผู้ร่วมทริปแบบเพิ่มชื่อ"}</small></span>{editable && <ClearButton onlineOnly type="button" className="companion-remove" aria-label={`ลบ ${person.name}`} disabled={Boolean(removal.deletingId)} onClick={() => removal.requestRemoval(person)} />}</span>)}</div> : <p className="collaborator-empty">เพิ่มชื่อคนที่ไปด้วยได้เลย</p>}</>}
     {removal.dialog}
   </section>;
 }

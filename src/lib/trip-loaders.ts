@@ -68,10 +68,9 @@ export type CountryHighlight = {
   reviewCount: number;
 };
 
-import { appendTripMemberFilter, parseMemberFilter, tripFilterMembersSql, type TripFilterMember } from "@/src/lib/trip-member-filter";
+import { appendPlaceFilter } from "@/src/lib/place-filter";
 
 export type TripDirectoryPayload = {
-  filterMembers: TripFilterMember[];
   items: unknown[];
   total: number;
   years: number[];
@@ -671,7 +670,7 @@ export async function loadTripDirectory(
     where.push(`EXTRACT(YEAR FROM t.start_date)::int=ANY($${values.length}::int[])`);
   }
   appendTripSearch(where, values, search);
-  appendTripMemberFilter(where, values, parseMemberFilter(params.getAll("member").join(","), session.userId));
+  appendPlaceFilter(where, values, params);
   const statusCountValues: Array<string | number | number[] | string[]> = [session.userId];
   const statusCountWhere = [access];
   appendTripRangeFilter(statusCountWhere, statusCountValues, params);
@@ -683,7 +682,7 @@ export async function loadTripDirectory(
     statusCountWhere.push(`EXTRACT(YEAR FROM t.start_date)::int=ANY($${statusCountValues.length}::int[])`);
   }
   appendTripSearch(statusCountWhere, statusCountValues, search);
-  appendTripMemberFilter(statusCountWhere, statusCountValues, parseMemberFilter(params.getAll("member").join(","), session.userId));
+  appendPlaceFilter(statusCountWhere, statusCountValues, params);
   const order =
     sort === "newest" ? "t.start_date DESC,t.id DESC"
     : sort === "rating" ? "review_average DESC NULLS LAST,review_count DESC,t.start_date DESC,t.id DESC"
@@ -695,8 +694,7 @@ export async function loadTripDirectory(
           ? "ABS(EXTRACT(EPOCH FROM (COALESCE(t.outbound_departure_at,t.start_date::timestamp)-(now() AT TIME ZONE COALESCE(t.timezone,'Asia/Bangkok'))))) ASC,t.id ASC"
           : "CASE WHEN COALESCE(t.outbound_departure_at,t.start_date::timestamp)<=(now() AT TIME ZONE COALESCE(t.timezone,'Asia/Bangkok')) AND COALESCE(t.return_departure_at,(t.start_date+t.total_days-1)::timestamp)>=(now() AT TIME ZONE COALESCE(t.timezone,'Asia/Bangkok')) THEN 0 WHEN COALESCE(t.outbound_departure_at,t.start_date::timestamp)>(now() AT TIME ZONE COALESCE(t.timezone,'Asia/Bangkok')) THEN 1 ELSE 2 END ASC,CASE WHEN COALESCE(t.outbound_departure_at,t.start_date::timestamp)>(now() AT TIME ZONE COALESCE(t.timezone,'Asia/Bangkok')) THEN COALESCE(t.outbound_departure_at,t.start_date::timestamp) END ASC,CASE WHEN COALESCE(t.return_departure_at,(t.start_date+t.total_days-1)::timestamp)<(now() AT TIME ZONE COALESCE(t.timezone,'Asia/Bangkok')) THEN COALESCE(t.return_departure_at,(t.start_date+t.total_days-1)::timestamp) END DESC,t.id DESC";
   const clause = where.join(" AND ");
-  const [filterPeople, items, total, years, statusCounts] = await Promise.all([
-    query<TripFilterMember>(tripFilterMembersSql, [session.userId]),
+  const [items, total, years, statusCounts] = await Promise.all([
     query(`SELECT t.*,${tripPersonalBudgetSql("t")},${role},${members},${reviews},${actualExpense},${incomplete},${flightSummaries},${favorite} FROM trips t WHERE ${clause} ORDER BY ${order} LIMIT $${values.length + 1} OFFSET $${values.length + 2}`, [...values, limit, 0]),
     query(`SELECT count(*)::int AS count FROM trips t WHERE ${clause}`, values),
     query(`SELECT DISTINCT EXTRACT(YEAR FROM t.start_date)::int AS year FROM trips t WHERE ${access} ORDER BY year DESC`, [session.userId]),
@@ -711,7 +709,7 @@ export async function loadTripDirectory(
   const counts = statusCounts.rows[0] || {};
   return clientSafe({
     items: items.rows,
-    filterMembers: filterPeople.rows.filter(member => member.id !== session.userId),
+
     total: count,
     years: years.rows.map((row) => Number(row.year)),
     hasMore: items.rows.length < count,

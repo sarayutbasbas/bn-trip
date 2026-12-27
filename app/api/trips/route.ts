@@ -6,7 +6,7 @@ import { tripCovers } from "@/src/lib/trip-covers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/src/lib/auth";
-import { query,transaction } from "@/src/lib/db";
+import { query,transaction,syncCreateId } from "@/src/lib/db";
 import { tripAccessSql,tripActualExpenseSql,tripFavoriteSql,tripFlightSummariesSql,tripIncompleteSetupSql,tripMembersSql,tripReviewSummarySql,tripRoleSql } from "@/src/lib/trip-access";
 import { getDemoTrips } from "@/src/lib/demo-data";
 import { ensureLatestDatabaseSchema } from "@/src/lib/database-migrations";
@@ -15,7 +15,7 @@ import { appendTripSearch } from "@/src/lib/trip-search";
 import { loadDashboard } from "@/src/lib/trip-loaders";
 import { resolveMultiCountryDestinations } from "@/src/lib/trip-countries";
 import { tripNoteSchema } from "@/src/lib/trip-note";
-import { appendTripMemberFilter, parseMemberFilter, tripFilterMembersSql, type TripFilterMember } from "@/src/lib/trip-member-filter";
+import { appendPlaceFilter } from "@/src/lib/place-filter";
 
 const googlePhotosUrlSchema=z.string().trim().max(2000).refine(value=>{if(!value)return true;try{const url=new URL(value);return url.protocol==="https:"&&(url.hostname==="photos.app.goo.gl"||url.hostname==="photos.google.com")}catch{return false}},{message:"Invalid Google Photos URL"});
 const countryCodeSchema=z.string().length(2).transform(value=>value.toUpperCase()).refine(value=>Boolean(countryByCode(value)),{message:"Invalid country"});
@@ -34,7 +34,6 @@ export async function GET(request:Request) {
     const status=params.get("status")||"all";
     const tripType=params.get("type")||"all";
     const filterYears=selectedYears(params);
-    const filterMembers=parseMemberFilter(params.getAll("member").join(","),session.userId);
     const search=(params.get("q")||"").trim().slice(0,80);
     const sort=params.get("sort")||"latest";
     const limit=Math.min(50,Math.max(1,Number(params.get("limit")||20)));
@@ -50,7 +49,7 @@ export async function GET(request:Request) {
     if(tripType==="international")where.push("((t.country_code IS NOT NULL AND t.country_code<>'TH') OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(t.trip_destinations,'[]'::jsonb)) place WHERE place->>'countryCode'<>'TH'))");
     if(filterYears.length){values.push(filterYears);where.push(`EXTRACT(YEAR FROM t.start_date)::int=ANY($${values.length}::int[])`)}
     appendTripSearch(where,values,search);
-    appendTripMemberFilter(where,values,filterMembers);
+    appendPlaceFilter(where, values, params);
     const statusCountValues:Array<string|number|number[]|string[]>=[session.userId];
     const statusCountWhere=[access];
     appendTripRangeFilter(statusCountWhere, statusCountValues, params);
@@ -58,11 +57,10 @@ export async function GET(request:Request) {
     if(tripType==="international")statusCountWhere.push("((t.country_code IS NOT NULL AND t.country_code<>'TH') OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(t.trip_destinations,'[]'::jsonb)) place WHERE place->>'countryCode'<>'TH'))");
     if(filterYears.length){statusCountValues.push(filterYears);statusCountWhere.push(`EXTRACT(YEAR FROM t.start_date)::int=ANY($${statusCountValues.length}::int[])`)}
     appendTripSearch(statusCountWhere,statusCountValues,search);
-    appendTripMemberFilter(statusCountWhere,statusCountValues,filterMembers);
+    appendPlaceFilter(statusCountWhere, statusCountValues, params);
     const order=sort==="newest"?"t.start_date DESC,t.id DESC":sort==="rating"?"review_average DESC NULLS LAST,review_count DESC,t.start_date DESC,t.id DESC":sort==="oldest"?"t.start_date ASC,t.id ASC":sort==="name"?"t.name ASC,t.id ASC":sort==="nearest"?"ABS(EXTRACT(EPOCH FROM (COALESCE(t.outbound_departure_at,t.start_date::timestamp)-(now() AT TIME ZONE COALESCE(t.timezone,'Asia/Bangkok'))))) ASC,t.id ASC":"CASE WHEN COALESCE(t.outbound_departure_at,t.start_date::timestamp)<=(now() AT TIME ZONE COALESCE(t.timezone,'Asia/Bangkok')) AND COALESCE(t.return_departure_at,(t.start_date+t.total_days-1)::timestamp)>=(now() AT TIME ZONE COALESCE(t.timezone,'Asia/Bangkok')) THEN 0 WHEN COALESCE(t.outbound_departure_at,t.start_date::timestamp)>(now() AT TIME ZONE COALESCE(t.timezone,'Asia/Bangkok')) THEN 1 ELSE 2 END ASC,CASE WHEN COALESCE(t.outbound_departure_at,t.start_date::timestamp)>(now() AT TIME ZONE COALESCE(t.timezone,'Asia/Bangkok')) THEN COALESCE(t.outbound_departure_at,t.start_date::timestamp) END ASC,CASE WHEN COALESCE(t.return_departure_at,(t.start_date+t.total_days-1)::timestamp)<(now() AT TIME ZONE COALESCE(t.timezone,'Asia/Bangkok')) THEN COALESCE(t.return_departure_at,(t.start_date+t.total_days-1)::timestamp) END DESC,t.id DESC";
     const clause=where.join(" AND ");
-    const [filterPeople,items,total,years,statusCounts]=await Promise.all([
-      query<TripFilterMember>(tripFilterMembersSql,[session.userId]),
+    const [items,total,years,statusCounts]=await Promise.all([
       query(`SELECT t.*,${tripPersonalBudgetSql("t")},${role},${members},${reviews},${actualExpense},${incomplete},${flightSummaries},${favorite} FROM trips t WHERE ${clause} ORDER BY ${order} LIMIT $${values.length+1} OFFSET $${values.length+2}`,[...values,limit,offset]),
       query(`SELECT count(*)::int AS count FROM trips t WHERE ${clause}`,values),
       query(`SELECT DISTINCT EXTRACT(YEAR FROM t.start_date)::int AS year FROM trips t WHERE ${access} ORDER BY year DESC`,[session.userId]),
@@ -75,7 +73,7 @@ export async function GET(request:Request) {
     ]);
     const count=Number(total.rows[0]?.count||0);
     const counts=statusCounts.rows[0]||{};
-    return NextResponse.json({filterMembers:filterPeople.rows.filter(member=>member.id!==session.userId),items:items.rows,total:count,years:years.rows.map(row=>row.year),hasMore:offset+items.rows.length<count,statusCounts:{all:Number(counts.total||0),ongoing:Number(counts.ongoing||0),upcoming:Number(counts.upcoming||0),past:Number(counts.past||0),favorite:Number(counts.favorite||0)}});
+    return NextResponse.json({items:items.rows,total:count,years:years.rows.map(row=>row.year),hasMore:offset+items.rows.length<count,statusCounts:{all:Number(counts.total||0),ongoing:Number(counts.ongoing||0),upcoming:Number(counts.upcoming||0),past:Number(counts.past||0),favorite:Number(counts.favorite||0)}});
   }
   const result = await query(`SELECT t.*,${tripPersonalBudgetSql("t")},${role},${members},${reviews},${actualExpense},${incomplete},${favorite} FROM trips t WHERE ${access} ORDER BY t.start_date DESC`,[session.userId]); return NextResponse.json(result.rows);
 }
@@ -104,7 +102,7 @@ export async function POST(request:Request) {
         sourceNote=source.rows[0].note;
         if(!input.coverImageUrls && !input.coverImageUrl)coverImageUrls=tripCovers(source.rows[0]);
       }
-      const result=await client.query("INSERT INTO trips (owner_id,name,destination,country_code,country_name,trip_destinations,start_date,total_days,budget_thb,shopping_budget_thb,outbound_departure_at,return_departure_at,cover_image_url,summary_image_url,google_photos_url,timezone,has_flights,note) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *",[session.userId,input.name,destination,country.code,country.nameTh,JSON.stringify(tripDestinations),input.outboundDate,totalDays,input.budgetThb,0,`${input.outboundDate} ${input.outboundTime}:00`,`${input.returnDate} ${input.returnTime}:00`,input.coverImageUrl||"/travel-postcard-fallback.jpg",input.summaryImageUrl||null,input.googlePhotosUrl||null,country.timezone,input.hasFlights,input.note??sourceNote]);
+      const result=await client.query("INSERT INTO trips (id,owner_id,name,destination,country_code,country_name,trip_destinations,start_date,total_days,budget_thb,shopping_budget_thb,outbound_departure_at,return_departure_at,cover_image_url,summary_image_url,google_photos_url,timezone,has_flights,note) VALUES (COALESCE($19::uuid,gen_random_uuid()),$1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *",[session.userId,input.name,destination,country.code,country.nameTh,JSON.stringify(tripDestinations),input.outboundDate,totalDays,input.budgetThb,0,`${input.outboundDate} ${input.outboundTime}:00`,`${input.returnDate} ${input.returnTime}:00`,input.coverImageUrl||"/travel-postcard-fallback.jpg",input.summaryImageUrl||null,input.googlePhotosUrl||null,country.timezone,input.hasFlights,input.note??sourceNote,syncCreateId()]);
       const created=result.rows[0];
       await savePersonalShoppingBudget(client,created.id,session.userId,input.shoppingBudgetThb);
       created.shopping_budget_thb=String(input.shoppingBudgetThb);created.budget_user_id=session.userId;

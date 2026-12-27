@@ -1,0 +1,305 @@
+.clip-library .trip-contents-header {
+  margin-top: calc(-14px - env(safe-area-inset-top));
+  background: var(--surface-solid);
+}
+.clip-library .trip-contents-heading {
+  flex: 1;
+}
+.clip-library .trip-contents-heading small {
+  max-width: 100%;
+  font-size: var(--detail-size);
+}
+.clip-plan {
+  padding: 16px;
+  border-radius: var(--card-radius);
+  background: linear-gradient(120deg, var(--brand-soft), var(--surface-solid));
+  border: 1px solid color-mix(in srgb, var(--orange) 20%, transparent);
+}
+.clip-plan > div,
+.clip-filters,
+.clip-main,
+.clip-source,
+.clip-tools,
+.clip-open,
+.clip-more,
+.clip-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.clip-plan svg,
+.clip-open {
+  color: var(--orange);
+}
+.clip-plan small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.clip-plan progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 12px 0 10px;
+  accent-color: var(--orange);
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--line);
+}
+.clip-plan progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.clip-plan progress::-webkit-progress-value {
+  background: var(--brand-gradient);
+  border-radius: 8px;
+}
+.clip-plan p,
+.clip-copy p {
+  color: var(--muted);
+  font-size: var(--detail-size);
+  line-height: 1.55;
+  margin: 0;
+}
+.clip-filters {
+  margin: 16px 0;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+.clip-filters button {
+  flex: 1;
+  min-height: var(--control-size);
+  border-radius: 12px;
+  font-size: var(--secondary-size);
+  color: var(--muted);
+  font-weight: 600;
+}
+.clip-filters b {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--caption-size);
+}
+.clip-filters button[aria-pressed="true"] {
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+}
+.clip-library .trip-section-empty {
+  margin-top: 16px;
+}
+.clip-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.clip-card {
+  --poster: linear-gradient(145deg, #54678d, #172442);
+  min-width: 0;
+  padding: 12px;
+  border-radius: var(--card-radius);
+  background: var(--surface-solid);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
+.clip-card[data-tone="ig"] {
+  --poster: linear-gradient(145deg, #7130ba, #e33876 58%, #ffae46);
+}
+.clip-card[data-tone="fb"] {
+  --poster: linear-gradient(140deg, #249fff, #1540bf);
+}
+.clip-card[data-tone="tt"] {
+  --poster: linear-gradient(145deg, #007477, #121522 39%, #11131e 68%, #ae164e);
+}
+.clip-card[data-tone="yt"] {
+  --poster: linear-gradient(140deg, #ff5139, #a60936);
+}
+.clip-main {
+  align-items: stretch;
+  gap: 14px;
+}
+.clip-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  width: clamp(88px, 38%, 180px);
+  aspect-ratio: 16 / 9;
+  border: 0;
+  flex: none;
+  color: white;
+  background: var(--poster);
+  overflow: hidden;
+  border-radius: var(--button-radius);
+  padding: 0;
+}
+.clip-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.clip-art i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 42%);
+  border: 1px solid #ffffffb0;
+}
+.clip-art:has(i) > svg {
+  position: absolute;
+  right: -14px;
+  bottom: -8px;
+  width: 86px;
+  height: 86px;
+  opacity: 0.13;
+  transform: rotate(-14deg);
+}
+.clip-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.clip-copy h2 {
+  font-size: var(--section-size);
+  line-height: 1.4;
+  margin: 3px 0 5px;
+  color: var(--ink);
+}
+.clip-copy p {
+  white-space: pre-line;
+  font-size: var(--secondary-size);
+}
+.clip-source {
+  font-size: var(--detail-size);
+  font-weight: 650;
+  color: var(--muted);
+  justify-content: space-between;
+}
+.clip-source span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clip-source span::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--poster);
+  margin-right: 6px;
+}
+.clip-source button,
+.clip-tools .ui-compact {
+  background: var(--surface-2);
+  color: var(--muted);
+  flex: none;
+}
+.clip-open {
+  min-height: 44px;
+  margin-top: auto;
+  font-size: var(--body-size);
+  font-weight: 700;
+  text-decoration: none;
+}
+.clip-library [aria-disabled="true"] {
+  opacity: 0.6;
+}
+.clip-tools {
+  flex-wrap: wrap;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 12px;
+}
+.clip-tools .clip-check.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: auto;
+  margin: 0;
+  min-height: 44px;
+  border: none;
+  border-radius: var(--button-radius);
+  background: var(--brand-soft);
+  color: var(--orange);
+  padding: 0 12px;
+}
+.clip-tools .clip-check[aria-pressed="true"] {
+  background: #159c7919;
+  color: light-dark(#047058, #71dfba);
+}
+.clip-more {
+  font-size: var(--detail-size);
+  min-height: 44px;
+  color: var(--muted);
+}
+.clip-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.clip-tools .ui-compact {
+  margin-left: auto;
+}
+.clip-form .trip-content-field > span {
+  font-size: var(--body-size);
+}
+.clip-form .trip-content-field :is(input, textarea) {
+  font-size: 16px;
+}
+.clip-form .clip-done {
+  min-height: 44px;
+  margin-bottom: 12px;
+  font-size: var(--body-size);
+}
+.clip-done input {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--orange);
+}
+@media (max-width: 359px) {
+  .clip-filters button {
+    font-size: var(--detail-size);
+    padding: 0;
+  }
+  .clip-main {
+    gap: 10px;
+  }
+}
+
+.clip-form-preview { display:flex; gap:var(--space-3); align-items:center; margin-block:var(--space-3); }
+.clip-form-preview .clip-art { align-self: center; }
+.clip-form-preview strong { font-size:var(--body-size); }
+.clip-form-preview small { display:block; color:var(--muted); }
+
+.bottom-sheet-body > .clip-form {margin-inline:auto;background:transparent}
+.clip-link-panel {
+  margin-bottom:16px;padding:12px;border-radius:18px;
+  background:linear-gradient(115deg,var(--brand-soft),var(--surface-2));
+  border:1px solid color-mix(in srgb,var(--accent) 17%,var(--line));
+}
+.clip-link-panel label,.clip-link-panel label span {display:flex;gap:6px;align-items:center;}
+.clip-link-panel label {font-size:15px;font-weight:700}
+.clip-link-panel label svg {color:var(--orange);flex:none}
+.clip-link-panel label span {margin-left:auto;max-width:60%;overflow-wrap:anywhere;font-size:12px;color:var(--orange)}
+.clip-link-panel .trip-content-url-input {padding:0 4px 0 12px;min-height:48px;background:var(--surface-solid);margin:8px 0;border-radius:14px}
+.clip-link-panel .trip-content-url-input input {flex:1;font:inherit;font-size:16px;height:44px;color:var(--ink);outline:none}
+.clip-link-panel .trip-content-url-input button {flex:none;min-width:44px;min-height:44px;}
+.clip-link-panel small,.clip-form .trip-content-hint {display:block;color:var(--muted);font-size:12px;line-height:1.5}
+.clip-form .trip-content-field :is(input,textarea) {border-radius:14px;min-height:46px;line-height:1.5}
+.clip-form .clip-done {display:flex;align-items:center;justify-content:space-between;flex-direction:row-reverse;margin:0 0 12px;font-weight:650}
+.clip-form .clip-done input {appearance:none;width:44px;height:26px;border-radius:20px;border:1px solid var(--line);background:var(--surface-2);padding:2px;margin:0}
+.clip-form .clip-done input::before {content:"";display:block;width:20px;height:20px;border-radius:50%;box-shadow:0 1px 4px #0003;background:white;transition:transform .16s ease}
+.clip-form .clip-done input:checked {background:var(--brand-gradient)}
+.clip-form .clip-done input:checked::before {transform:translateX(18px)}
+.clip-form .trip-content-upload {border:1px solid var(--line);border-radius:14px;min-height:66px;background:var(--brand-soft)}
+.clip-form .trip-content-upload span {font-size:14px}
+.clip-form .trip-content-upload small {font-size:12px}
+.clip-form .trip-content-upload-row {grid-template-columns:repeat(2,minmax(0,1fr))}

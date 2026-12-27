@@ -1,3 +1,6 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { MAIN_TABS, LAST_TAB_COOKIE } from "@/src/lib/main-tabs";
 import type { Metadata } from "next";
 import { getSession } from "@/src/lib/auth";
 import { loadDashboard } from "@/src/lib/trip-loaders";
@@ -14,11 +17,15 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function Home({searchParams}:{searchParams:Promise<{authError?:string|string[];tripIdea?:string|string[]}>}) {
+export default async function Home({searchParams}:{searchParams:Promise<{launch?:string;authError?:string|string[];tripIdea?:string|string[]}>}) {
   const session = await getSession();
   const params=await searchParams;const raw=params.authError;const authError=typeof raw==="string"?raw:undefined;
   if(!session)return <LoginScreen authError={authError}/>;
   const ideaId=typeof params.tripIdea==="string"?params.tripIdea:"";
+  if (params.launch === "1" && !ideaId && !authError) {
+    const tab = (await cookies()).get(LAST_TAB_COOKIE)?.value;
+    if (tab && tab !== "/" && MAIN_TABS.has(tab)) redirect(tab);
+  }
   const [initialDashboard,idea]=await Promise.all([
     loadDashboard(session) as Promise<DashboardPayload & {ongoing:Trip[];upcoming:Trip[];past:Trip[];favoriteTrips:Trip[];counts:DashboardCounts}>,
     ideaId?loadTripIdea(session,ideaId):Promise.resolve(null),

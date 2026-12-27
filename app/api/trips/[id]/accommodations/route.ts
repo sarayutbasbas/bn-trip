@@ -1,3 +1,4 @@
+import {syncCreateId} from "@/src/lib/db";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { getSession } from "@/src/lib/auth";
@@ -58,11 +59,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const result = await client.query<{
         id: string; cost_item_id: string;
       }>(`INSERT INTO trip_accommodations
-        (trip_id,name,location,description,night_descriptions,night_bedtimes,check_in_day,check_out_day,check_in_time,check_out_time,
+        (id,trip_id,name,location,description,night_descriptions,night_bedtimes,check_in_day,check_out_day,check_in_time,check_out_time,
          foreign_amount,currency,exchange_rate,rate_date,payment_method,credit_card_id,
          payment_owner_name,split_member_ids,booking_platform,includes_breakfast,image_url,created_by,booking_url,paid_by,split_guest_ids)
-        VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8,$9::time,$10::time,$11,$12,$13,$14,$15,$16,$17,$18::uuid[],$19,$20,$21,$22,$23,$24::jsonb,$25::uuid[])
-        RETURNING *`, [id,input.name,input.location,input.description,JSON.stringify(input.nightDescriptions),JSON.stringify(input.nightBedtimes),input.checkInDay,input.checkOutDay,input.checkInTime,input.checkOutTime,input.foreignAmount,input.currency.toUpperCase(),input.exchangeRate,input.rateDate,input.paymentMethod,input.creditCardId||null,input.paymentOwnerName||null,input.splitMemberIds,input.bookingPlatform,input.includesBreakfast,input.imageUrl,session.userId,input.bookingUrl,JSON.stringify(input.paidBy || null),input.splitGuestIds]);
+        VALUES (COALESCE($26::uuid,gen_random_uuid()),$1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8,$9::time,$10::time,$11,$12,$13,$14,$15,$16,$17,$18::uuid[],$19,$20,$21,$22,$23,$24::jsonb,$25::uuid[])
+        RETURNING *`, [id,input.name,input.location,input.description,JSON.stringify(input.nightDescriptions),JSON.stringify(input.nightBedtimes),input.checkInDay,input.checkOutDay,input.checkInTime,input.checkOutTime,input.foreignAmount,input.currency.toUpperCase(),input.exchangeRate,input.rateDate,input.paymentMethod,input.creditCardId||null,input.paymentOwnerName||null,input.splitMemberIds,input.bookingPlatform,input.includesBreakfast,input.imageUrl,session.userId,input.bookingUrl,JSON.stringify(input.paidBy || null),input.splitGuestIds,syncCreateId()]);
       const accommodation = result.rows[0];
       await client.query(`UPDATE trip_accommodations SET payment_date=COALESCE($6::date,payment_date),payment_status=COALESCE($5,payment_status),breakfast_days=$3::int[],hotel_id=COALESCE((SELECT hotel_id FROM trip_accommodations WHERE id=$4 AND trip_id=$2),hotel_id) WHERE id=$1 AND trip_id=$2`,[accommodation.id,id,breakfastDays,input.sourceAccommodationId||null,input.paymentStatus||null,input.paymentDate||null]);
       await syncAccommodationLinkedRecords(client, {

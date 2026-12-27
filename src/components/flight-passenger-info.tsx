@@ -1,3 +1,4 @@
+import { AnimalAvatar } from "./ui/animal-avatar";
 import Image from "next/image";
 import { Armchair, Briefcase, Luggage } from "lucide-react";
 
@@ -31,7 +32,7 @@ export function FlightPassengerInfoList({ passengers }: { passengers: FlightPass
               {passenger.avatar_url ? (
                 <Image src={passenger.avatar_url} alt={name} width={22} height={22} unoptimized />
               ) : (
-                <i>{name[0] || "?"}</i>
+                <i><AnimalAvatar id={passenger.user_id} /></i>
               )}
             </span>
             <span className="flight-passenger-info-details">
