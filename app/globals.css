@@ -7697,34 +7697,6 @@ html.dark .timeline-location-image-status.has-image { color: #6bdda0; }
 .companion-form > small { font-size: var(--caption-size); color: var(--muted); line-height: 1.65; }
 .trip-companions h3 { font-size: var(--secondary-size); margin: 12px 0; }
 .trip-companions h3 small { font-weight: 400; color: var(--muted); margin-left: 5px; }
-.companion-chips {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-.companion-chips > span {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  position: relative;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  padding: var(--space-2);
-  border: 1px solid transparent;
-  border-radius: var(--button-radius);
-  background: var(--surface-2);
-  font-size: var(--secondary-size);
-  overflow-wrap: anywhere;
-}
-.companion-chips > span > svg { grid-area: 1 / 1; color: var(--muted); }
-.companion-chips > span > span { grid-area: 1 / 2; min-width: 0; }
-.companion-chips .companion-remove { position:absolute; top:3px; right:3px; }
-.companion-chips .companion-name { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.companion-chips > span:has(.companion-remove) .companion-name { padding-right:23px; }
-.companion-chips > span > span > small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--caption-size); font-weight: 450; }
-.companion-chips > span.is-offline-member { border: 1px solid color-mix(in srgb, var(--orange) 35%, var(--line)); background: var(--brand-soft); }
-.companion-chips > span.is-offline-member > svg { color: var(--orange); }
 @media (min-width: 560px) {
   .participant-modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .participant-modes small { display:block; font-weight:400; font-size:12px; }

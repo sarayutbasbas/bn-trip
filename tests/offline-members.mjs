@@ -39,7 +39,7 @@ try {
   await p.waitForTimeout(450);
   const initial = await sheet.boundingBox();
   release();
-  const chips = sheet.locator(".companion-chips > span");
+  const chips = sheet.locator(".named-participant");
   await chips.first().waitFor();
   const loaded = await sheet.boundingBox();
   assert.ok(initial.height < 844 * .85 - 10, JSON.stringify(initial));
@@ -52,23 +52,31 @@ try {
   }));
   for (const width of [320,390,430]){
     await p.setViewportSize({width,height:844});
-    const [left,right] = await chips.evaluateAll(els=>els.slice(0,2).map(el=>[el.offsetWidth,el.offsetTop,el.scrollWidth,el.clientWidth]));
-    assert.equal(left[0],right[0]);
-    assert.equal(left[1],right[1]);
-    for (const cards of [chips, sheet.locator(".collaborator-list .collaborator-row")]) {
-      assert.ok(await cards.evaluateAll(nodes => {
-        const [a,b,c] = nodes.map(el => el.getBoundingClientRect());
-        return a && b && c && a.top === b.top && a.right < b.left && c.top > a.bottom &&
-          nodes.every(el => el.scrollWidth <= el.clientWidth);
-      }));
-    }
-    assert.ok(await chips.first().evaluate(el => {
-      const [avatar, copy] = el.children;
-      return avatar.offsetWidth >= Math.min(48, innerWidth * .12) && avatar.getBoundingClientRect().right <= copy.getBoundingClientRect().left;
+    const cards = sheet.locator(".collaborator-list > .collaborator-row");
+    assert.equal(await cards.count(),33);
+    assert.equal(await chips.locator(".participant-access-buttons").count(),0);
+    assert.equal(await cards.locator(".participant-access-buttons").count(),3);
+    assert.ok(await cards.evaluateAll(nodes => {
+      const [a,b,c] = nodes.map(el => el.getBoundingClientRect());
+      const first = nodes[0].querySelector(":scope > button").getBoundingClientRect();
+      return a.top === b.top && a.right < b.left && c.top > a.bottom && nodes.every(el => {
+        const box = el.getBoundingClientRect();
+        const button = el.querySelector(":scope > button").getBoundingClientRect();
+        return el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight &&
+          box.height === a.height && Math.abs(box.right-button.right-(a.right-first.right)) < 1 &&
+          Math.abs(box.bottom-button.bottom-(a.bottom-first.bottom)) < 1;
+      });
     }));
     const modes = sheet.locator(".participant-modes button");
     assert.ok(await modes.evaluateAll(nodes => nodes.length === 3 && nodes.every(n => n.offsetTop === nodes[0].offsetTop && n.scrollWidth <= n.clientWidth)));
-    assert.equal(left[2],left[3]);
+    for (const i of [0,1,2]) {
+      await modes.nth(i).tap();
+      const input = sheet.locator(i === 0 ? ".collaborator-form input" : ".companion-form input");
+      const field = await input.boundingBox();
+      const list = await sheet.locator(".collaborator-list").boundingBox();
+      assert.ok(field.y + field.height < list.y);
+      assert.equal(await cards.count(),33);
+    }
   }
   console.log(engine,"members passed");
 } finally {await browser.close()}

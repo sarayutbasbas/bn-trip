@@ -153,13 +153,6 @@ function IdeaCollaboratorsSheet({idea,close,onChanged,confirm,notify}:{idea:Trip
            closeLabel="ปิด"
          >
            {canInvite && <ParticipantMode value={participantMode} onChange={setParticipantMode} />}
-           <TripCompanions
-             id={idea.id}
-             idea
-             editable={canInvite}
-             mode={participantMode === "email" ? null : participantMode}
-             onChanged={onChanged}
-           />
            {canInvite && participantMode === "email" ? (
              <form className="collaborator-form" onSubmit={add}>
                <div className="field">
@@ -185,7 +178,15 @@ function IdeaCollaboratorsSheet({idea,close,onChanged,confirm,notify}:{idea:Trip
              </form>
            ) : null}
            {error ? <p className="login-error">{error}</p> : null}
-           <div className="collaborator-list">
+           <TripCompanions
+             id={idea.id}
+             idea
+             editable={canInvite}
+             mode={participantMode === "email" ? null : participantMode}
+             onChanged={onChanged}
+             invitedCount={items.length}
+             invitationsLoading={loading}
+           >
              {loading ? (
                <CollaboratorsSkeleton
                  count={
@@ -194,7 +195,7 @@ function IdeaCollaboratorsSheet({idea,close,onChanged,confirm,notify}:{idea:Trip
                  }
                  label="กำลังโหลดผู้ร่วมวางแผน"
                />
-             ) : items.length ? (
+             ) : (
                items.map((item) => (
                  <div
                    className={`collaborator-row idea-collaborator-row ${canManage ? "" : "is-readonly"}`}
@@ -243,10 +244,8 @@ function IdeaCollaboratorsSheet({idea,close,onChanged,confirm,notify}:{idea:Trip
                    )}
                  </div>
                ))
-             ) : (
-               <p className="collaborator-empty">ยังไม่ได้เชิญผู้ร่วมทริปด้วยอีเมล</p>
              )}
-           </div>
+           </TripCompanions>
          </BottomSheet>;
 }
 

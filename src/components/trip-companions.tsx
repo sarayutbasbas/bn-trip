@@ -1,6 +1,6 @@
 "use client";
 
-import { AppButton, ClearButton } from "@/src/components/ui/buttons";
+import { AppButton, DeleteButton } from "@/src/components/ui/buttons";
 import { OnlineInput } from "@/src/components/online-controls";
 import { useEffect, useState } from "react";
 import { AnimalAvatar } from "./ui/animal-avatar";
@@ -20,7 +20,18 @@ export function ParticipantMode({ value, onChange }: { value: ParticipantModeVal
 
 type NamedParticipant = { id: string; name: string; participant_type?: "guest" | "member" };
 
-export function TripCompanions({ id, idea = false, editable, mode, onChanged }: { id: string; idea?: boolean; editable: boolean; mode: "name" | "member" | null; onChanged: () => void }) {
+export function TripCompanions({
+  id, idea = false, editable, mode, onChanged, invitedCount, invitationsLoading, children,
+}: {
+  id: string;
+  idea?: boolean;
+  editable: boolean;
+  mode: "name" | "member" | null;
+  onChanged: () => void;
+  invitedCount: number;
+  invitationsLoading: boolean;
+  children: React.ReactNode;
+}) {
   const [people, setPeople] = useState<NamedParticipant[]>([]);
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(true);
@@ -63,8 +74,33 @@ export function TripCompanions({ id, idea = false, editable, mode, onChanged }: 
       <small>{mode === "member" ? `ไม่ส่งคำเชิญ แต่ถือเป็นสมาชิกและนับส่วนหารในยอดค่าใช้จ่าย${idea ? "เมื่อสร้างเป็นทริป" : "ทันที"}` : `ไม่ส่งคำเชิญและไม่มีสิทธิ์เข้าถึงทริป ใช้ชื่อนี้เลือกหารค่าใช้จ่ายและผู้จ่ายได้${idea ? "เมื่อสร้างเป็นทริป" : "ทันที"}`}</small>
     </form>}
     {error && <p role="alert" className="login-error">{error}</p>}
-    {(people.length > 0 || Boolean(mode)) && <><h3>คนที่ไปด้วย <small>ไม่ใช้บัญชี · {people.length} คน</small></h3>
-      {loading ? <p role="status">กำลังโหลดรายชื่อ…</p> : people.length ? <div className="companion-chips">{people.map(person => <span key={person.id} className={person.participant_type === "member" ? "is-offline-member" : ""}><AnimalAvatar id={person.id}/><span><span className="companion-name" title={person.name}>{person.name}</span><small>{person.participant_type === "member" ? "สมาชิก · นับค่าใช้จ่าย" : "ผู้ร่วมทริปแบบเพิ่มชื่อ"}</small></span>{editable && <ClearButton onlineOnly type="button" className="companion-remove" aria-label={`ลบ ${person.name}`} disabled={Boolean(removal.deletingId)} onClick={() => removal.requestRemoval(person)} />}</span>)}</div> : <p className="collaborator-empty">เพิ่มชื่อคนที่ไปด้วยได้เลย</p>}</>}
+    <h3>คนที่ไปด้วย <small>{loading || invitationsLoading ? "กำลังโหลด…" : `${invitedCount + people.length} คน`}</small></h3>
+    <div className="collaborator-list">
+      {children}
+      {people.map(person => (
+        <div key={person.id} className="collaborator-row named-participant">
+          <span className="collaborator-avatar"><AnimalAvatar id={person.id} /></span>
+          <div className="collaborator-copy">
+            <strong title={person.name}>{person.name}</strong>
+          </div>
+          <small className="participant-kind">
+            {person.participant_type === "member" ? "สมาชิกไม่มีอีเมล" : "ผู้ร่วมทริปแบบเพิ่มชื่อ"}
+          </small>
+          {editable && (
+            <DeleteButton
+              onlineOnly
+              type="button"
+              aria-label={`ลบ ${person.name}`}
+              disabled={Boolean(removal.deletingId)}
+              onClick={() => removal.requestRemoval(person)}
+            />
+          )}
+        </div>
+      ))}
+      {!loading && !invitationsLoading && !invitedCount && !people.length && !error && (
+        <p className="collaborator-empty">ยังไม่มีคนที่ไปด้วย</p>
+      )}
+    </div>
     {removal.dialog}
   </section>;
 }

@@ -167,12 +167,6 @@ export function CollaboratorsSheet({
           onChange={setParticipantMode}
         />
       )}
-      <TripCompanions
-        id={trip.id}
-        editable={canInvite}
-        mode={participantMode === "email" ? null : participantMode}
-        onChanged={onChanged}
-      />
       {canInvite && participantMode === "email" && (
         <form className="collaborator-form" onSubmit={add}>
           <div className="field">
@@ -199,7 +193,14 @@ export function CollaboratorsSheet({
         </form>
       )}
       {error && <p className="login-error">{t(error)}</p>}
-      <div className="collaborator-list">
+      <TripCompanions
+        id={trip.id}
+        editable={canInvite}
+        mode={participantMode === "email" ? null : participantMode}
+        onChanged={onChanged}
+        invitedCount={items.length}
+        invitationsLoading={loading}
+      >
         {loading ? (
           <CollaboratorsSkeleton
             count={
@@ -209,7 +210,7 @@ export function CollaboratorsSheet({
             }
             label={t("กำลังโหลด…")}
           />
-        ) : items.length ? (
+        ) : (
           items.map((item) => (
             <div
               className={`collaborator-row ${canManage ? "" : "is-readonly"}`}
@@ -248,10 +249,8 @@ export function CollaboratorsSheet({
               )}
             </div>
           ))
-        ) : (
-          <p className="collaborator-empty">{t("ยังไม่ได้เชิญผู้ร่วมทริปด้วยอีเมล")}</p>
         )}
-      </div>
+      </TripCompanions>
       {trip.access_role !== "owner" && (
         <AppButton
           onlineOnly
