@@ -54,7 +54,13 @@ try {
     await p.setViewportSize({width,height:844});
     const [left,right] = await chips.evaluateAll(els=>els.slice(0,2).map(el=>[el.offsetWidth,el.offsetTop,el.scrollWidth,el.clientWidth]));
     assert.equal(left[0],right[0]);
-    assert.equal(left[1],right[1]);
+    assert.ok(left[1] < right[1]);
+    assert.ok(await chips.first().evaluate(el => {
+      const [avatar, copy] = el.children;
+      return avatar.offsetWidth >= 48 && avatar.getBoundingClientRect().right <= copy.getBoundingClientRect().left;
+    }));
+    const modes = sheet.locator(".participant-modes button");
+    assert.ok(await modes.evaluateAll(nodes => nodes.length === 3 && nodes.every(n => n.offsetTop === nodes[0].offsetTop && n.scrollWidth <= n.clientWidth)));
     assert.equal(left[2],left[3]);
   }
   console.log(engine,"members passed");

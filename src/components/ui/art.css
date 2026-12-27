@@ -394,7 +394,7 @@ html .expense-member-disclosure > summary h3 { color:var(--ink); }
 html .expense-member-disclosure > summary svg { color:var(--orange); }
 html .expense-member-disclosure .expense-member-clearing > div > span { border-color:var(--line); background:var(--brand-soft); }
 
-html body .companion-chips > span > img.animal-avatar {grid-area:1/1; width:32px;height:32px}
+html body .companion-chips > span > img.animal-avatar {grid-area:1/1; width:52px;height:52px}
 
 html:not([data-art]) .brand .route-mark { filter:drop-shadow(0 2px 4px #fc742124); }
 @media (prefers-reduced-motion:no-preference) {
@@ -501,11 +501,14 @@ html .budget-allocation-tools button {min-height:44px;background:var(--brand-sof
   html .budget-allocation-help {margin:0;font-size:12px;}
 }
 html .collaborators-sheet .collaborator-list, html .companion-chips, html .reviews-sheet .review-member-list {display:grid;gap:10px;}
-html .companion-chips {grid-template-columns:repeat(2,minmax(0,1fr));}
+
 html .collaborators-sheet .collaborator-row,html .companion-chips > span,html .reviews-sheet .review-member-card {
   padding:12px;border-radius:16px;background:var(--surface-2);border:1px solid var(--line);
 }
-html .companion-chips > span {background:linear-gradient(125deg,var(--brand-soft),var(--surface-solid));gap:8px;}
+html .companion-chips > span {padding:8px 10px; gap:12px; background:var(--surface-solid);}
+html .collaborators-sheet .collaborator-row:not(.collaborator-skeleton-row) {padding:9px 10px;grid-template-columns:48px minmax(0,1fr) auto auto;}
+html .collaborators-sheet .collaborator-avatar {width:46px;height:46px;}
+html .collaborators-sheet .collaborator-row.is-readonly {grid-template-columns:48px minmax(0,1fr) auto;}
 html .collaborator-copy strong,html .companion-chips > span > span,html .reviews-sheet .review-member-head strong {color:var(--ink);font-size:15px;font-weight:650;line-height:1.45;}
 html .collaborator-copy small, html .companion-chips > span > span > small,html .reviews-sheet .review-member-head small {color:var(--muted);font-size:12px;line-height:1.45;font-weight:450;}
 html .collaborator-row .collaborator-avatar, html .review-member-head .review-member-avatar {outline:2px solid var(--orange);outline-offset:2px;}

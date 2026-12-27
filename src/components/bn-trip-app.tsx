@@ -12,7 +12,7 @@ import { CropEditor } from "./crop-editor";
 import { Brand,RefreshButton } from "./app-header";
 import { TripDirectoryControls,TripTypeFilter } from "./trip-directory-controls";
 import { Toast } from "./ui/toast";
-import { AddButton,AppButton,BackButton,ClearButton,CompactDeleteButton,EditButton } from "@/src/components/ui/buttons";
+import { AddButton,AppButton,BackButton,ClearButton,CompactDeleteButton } from "@/src/components/ui/buttons";
 import { TripSectionEmpty } from "./trip-section-empty";
 import { DecisionDialog } from "@/src/components/decision-dialog";
 import { useOfflineFilterReset,useOnline,OnlineAnchor,OnlineButton } from "@/src/components/online-controls";
@@ -59,7 +59,7 @@ import { TripSectionHeading } from "@/src/components/trip-section-heading";
 import { TripSectionSkeleton } from "@/src/components/trip-section-skeleton";
 import { TripCountdownBadge } from "@/src/components/trip-countdown-badge";
 import { TripFavoriteButton } from "@/src/components/trip-favorite-button";
-import { ArrowDownUp } from "lucide-react";
+import { ArrowDownUp, Eye, X } from "lucide-react";
 import { TimelineExpenseTags } from "./timeline-expense-tags";
 import { TRIP_SORT_OPTIONS,normalizeTripSort } from "@/src/lib/trip-sort";
 import { tripDaysUntilLabel } from "@/src/lib/trip-countdown";
@@ -2923,7 +2923,7 @@ function PastCountryHighlights({ items }: { items: CountryHighlight[] }) {
               key={`${item.countryCode}:${item.country}`}
               onClick={() =>
                 router.push(
-                  `/trips?status=past&q=${encodeURIComponent(country.nameTh)}`,
+                  `/trips?q=${encodeURIComponent(name)}`,
                 )
               }
               title={name}
@@ -3396,8 +3396,7 @@ function TripsDirectory({
         addLabel={t("สร้างทริปใหม่")} onAdd={createTrip}
         sort={<AppButton onlineOnly variant="filter" className={`${sortOpen || sort !== "latest" ? "active" : ""}`} type="button" onClick={() => setSortOpen(true)} aria-expanded={sortOpen} aria-label={t("เรียงลำดับทริป")} title={t("เรียงลำดับทริป")}><ArrowDownUp size={21}/>{sort !== "latest" && <i className="notification-dot trip-directory-filter-dot" aria-label={t("กำลังใช้การเรียงลำดับ")}/>}</AppButton>}
       />
-      {hasActiveTripFilters && <div className="ux-row"><span>{[tripType==="domestic"?"ในประเทศ":tripType==="international"?"ต่างประเทศ":"", dateFrom, dateTo, placeChoice(tripType,selectedPlace)?.nameTh,flights!=="all"?"เที่ยวบิน":""].filter(Boolean).join(" · ")}</span>
-        <OnlineButton onClick={()=>{setFlights("all");setTripType("all");setDateFrom("");setDateTo("");setSelectedPlace("")}}>ล้างตัวกรอง</OnlineButton></div>}
+      {hasActiveTripFilters && <div className="ux-row"><span>{[tripType==="domestic"?"ในประเทศ":tripType==="international"?"ต่างประเทศ":"", dateFrom, dateTo, placeChoice(tripType,selectedPlace)?.nameTh,flights!=="all"?"เที่ยวบิน":""].filter(Boolean).join(" · ")}</span></div>}
       {sortOpen && <BottomSheet className="trip-sort-sheet" title={t("เรียงลำดับทริป")} subtitle={t("เลือกแล้วแสดงผลทันที โดยใช้ตัวกรองเดิมของคุณ")} onClose={() => setSortOpen(false)}>
         <div className="trip-sort-options" role="group" aria-label={t("วิธีเรียงลำดับทริป")}>
           {TRIP_SORT_OPTIONS.map(option => <OnlineButton type="button" key={option.value} className={sort === option.value ? "active" : ""} aria-pressed={sort === option.value} onClick={() => { setSort(option.value); setSortOpen(false); }}>
@@ -3421,7 +3420,17 @@ function TripsDirectory({
           onDelete={()=>{setFlights("all");setDraftFlights("all");setDraftTripType("all");setDraftFrom("");setDraftTo("");setDraftPlace("");setSelectedPlace("");setTripType("all");setDateFrom("");setDateTo("");setFiltersOpen(false)}}
         >
           <TripTypeFilter options={tripTypes} value={draftTripType} onChange={next=>{setDraftTripType(next);setDraftPlace("")}} t={t} />
-          <PlaceFilter type={draftTripType} value={draftPlace} onChange={setDraftPlace} />
+          <div className="trip-destination-flight-row">
+            <PlaceFilter type={draftTripType} value={draftPlace} onChange={setDraftPlace} />
+            <label className="field place-filter">
+              <span>{t("เที่ยวบิน")}</span>
+              <select id="trip-flight-filter" value={draftFlights} onChange={event => setDraftFlights(flightFilter(event.target.value))}>
+                <option value="all">{t("ทั้งหมด")}</option>
+                <option value="true">{t("มีเที่ยวบิน")}</option>
+                <option value="false">{t("ไม่มีเที่ยวบิน")}</option>
+              </select>
+            </label>
+          </div>
           <section className="trip-directory-filter-section">
             <h3>{t("ช่วงวันที่เดินทาง")}</h3>
             <div className="form-row trip-directory-date-range">
@@ -3435,16 +3444,6 @@ function TripsDirectory({
               </div>
             </div>
             {invalidDateRange ? <p role="alert" className="trip-favorite-error">{t("วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น")}</p> : null}
-          </section>
-          <section className="trip-directory-filter-section">
-            <div className="field">
-              <label htmlFor="trip-flight-filter">{t("เที่ยวบิน")}</label>
-              <select id="trip-flight-filter" value={draftFlights} onChange={event => setDraftFlights(flightFilter(event.target.value))}>
-                <option value="all">{t("ทั้งหมด")}</option>
-                <option value="true">{t("มีเที่ยวบิน")}</option>
-                <option value="false">{t("ไม่มีเที่ยวบิน")}</option>
-              </select>
-            </div>
           </section>
         </BottomSheet>
       )}
@@ -5344,9 +5343,7 @@ export function ConfirmDialog({
 
 export function TripCoverPicker({ value, onChange }: { value: CoverDraft[]; onChange: (value: CoverDraft[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
-  const editing = useRef<number | null>(null);
-  const [selection, select] = useState(0);
-  const active = Math.min(selection, value.length - 1);
+  const [active, select] = useState(-1);
   const [previews, setPreviews] = useState<string[]>([]);
   const [viewing, setViewing] = useState<string | null>(null);
   useEffect(() => {
@@ -5354,44 +5351,48 @@ export function TripCoverPicker({ value, onChange }: { value: CoverDraft[]; onCh
     setPreviews(urls);
     return () => urls.forEach((url, index) => { if (typeof value[index] !== "string") URL.revokeObjectURL(url); });
   }, [value]);
-  function choose(index: number | null) {
-    editing.current = index;
+  function choose() {
     if (input.current) { input.current.value = ""; input.current.click(); }
   }
   return <div className="trip-cover-picker">
     <div className="trip-cover-picker-label"><strong>รูปปกทริป 16:9</strong><small>{value.length}/4 รูป · รูปแรกเป็นรูปหลัก</small></div>
     <div className="trip-cover-picker-thumbnails">
       {value.map((_, index) => (
-        <button key={index} type="button" className="trip-cover-picker-image" aria-pressed={active === index}
-          onClick={() => select(index)} aria-label={`เลือกรูปปกที่ ${index + 1}`}>
-          {previews[index] && <span className="cover-frame"><Image src={previews[index]} alt="" fill sizes="100px" unoptimized /></span>}
-          <span>{index + 1}</span>
-        </button>
+        <div className="trip-cover-slot" key={index}>
+          <button type="button" className="trip-cover-picker-image" aria-pressed={active === index}
+            onClick={() => active === index ? setViewing(previews[index] || null) : select(index)}
+            aria-label={`${active === index ? "ดู" : "เลือก"}รูปปกที่ ${index + 1}`}>
+            {previews[index] && <span className="cover-frame"><Image src={previews[index]} alt="" fill sizes="45vw" unoptimized /></span>}
+            <span>{index + 1}</span>
+            {active === index && <Eye className="cover-preview-eye" size={36} aria-hidden />}
+          </button>
+          <button type="button" className="trip-cover-picker-delete" aria-label={`ลบรูปปกที่ ${index + 1}`}
+            onClick={() => {
+              select(active === index ? -1 : active > index ? active - 1 : active);
+              onChange(value.filter((_, i) => i !== index));
+            }}><X size={17} /></button>
+        </div>
       ))}
       {Array.from({length: Math.max(0,4-value.length)}, (_,slot) =>
         <button key={"slot"+slot} type="button" aria-label={`เพิ่มรูปปกที่ ${value.length+slot+1}`}
-          disabled={slot !== 0} className="trip-cover-picker-add" onClick={() => choose(null)}>
+          disabled={slot !== 0} className="trip-cover-picker-add" onClick={choose}>
           {slot ? value.length+slot+1 : <Plus size={20} />}
         </button>
       )}
     </div>
-    {active >= 0 && <div className="trip-cover-tools">
-      <button className="trip-cover-picker-first" type="button" disabled={!active} onClick={() => {
+    {active > 0 && active < value.length && <div className="trip-cover-tools">
+      <button className="trip-cover-picker-first" type="button" onClick={() => {
         onChange([value[active], ...value.filter((_, i) => i !== active)]);
         select(0);
-      }}>{active ? "ตั้งเป็นรูปหลัก" : "รูปหลัก"}</button>
-      <button type="button" onClick={() => setViewing(previews[active] || null)} aria-label={`ดูรูปปกที่ ${active + 1}`}><Search size={19} /></button>
-      <EditButton className="trip-cover-picker-replace" type="button" aria-label={`เปลี่ยนรูปปกที่ ${active + 1}`} onClick={() => choose(active)} />
-      <CompactDeleteButton className="trip-cover-picker-delete" type="button" aria-label={`ลบรูปปกที่ ${active + 1}`} onClick={() => {
-        onChange(value.filter((_, i) => i !== active));
-        select(Math.max(0, active - 1));
-      }} />
+      }}>ตั้งเป็นรูปหลัก</button>
     </div>}
     {viewing && <AttachmentPreviewOverlay preview={{ url: viewing, title: "รูปปกทริป", mimeType: "image/jpeg" }} onClose={() => setViewing(null)} closeLabel="ปิดรูป" />}
     <CoverImagePicker headless fileInputRef={input} onChange={(file) => {
       if (!file) return;
-      if (editing.current === null) { if (value.length < 4) { select(value.length); onChange([...value, file]); } }
-      else onChange(value.map((entry, index) => index === editing.current ? file : entry));
+      if (value.length < 4) {
+        select(-1);
+        onChange([...value, file]);
+      }
     }} />
   </div>;
 }

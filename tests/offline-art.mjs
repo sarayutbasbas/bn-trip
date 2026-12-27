@@ -45,6 +45,14 @@ try {
     for (const cover of await p.locator(".home-upcoming-grid .trip-cover").all())
       assert.ok(await cover.evaluate(el=>Math.abs(el.offsetHeight - el.offsetWidth / 2) < 1));
   }
+  const country = await flag.locator("strong").innerText();
+  await p.locator(".nav-trips:visible").first().tap();
+  const search = p.getByPlaceholder("ค้นหาทริป เมือง หรือประเทศ");
+  await search.fill("old search");
+  await p.goBack();
+  await flag.tap();
+  await p.waitForFunction(value => document.querySelector('.trip-directory-search input')?.value === value, country);
+  await p.goBack();
   await p.locator(".dashboard-quick-actions button").first().click();
   await p.locator(".trip-cover-picker input[type=file]").first().setInputFiles("public/travel-postcard-background.jpg");
   const frame=p.locator(".fixed-crop-frame canvas");
@@ -60,18 +68,24 @@ try {
     if (n > 1) await p.locator(".trip-cover-picker input[type=file]").first().setInputFiles("public/travel-postcard-background.jpg");
     await p.locator(".crop-apply").click();
     await covers.nth(n - 1).waitFor();
-    assert.equal(await p.locator(".trip-cover-picker-thumbnails > button").count(),4);
+    assert.equal(await p.locator(".trip-cover-picker-thumbnails > *").count(),4);
     assert.equal(await p.locator(".trip-cover-picker-add:enabled").count(),n < 4 ? 1 : 0);
   }
   await p.setViewportSize({width:320,height:844});
   await covers.last().tap();
   checkCover(await covers.last().locator(".cover-frame").evaluate(size));
   assert.ok(await covers.evaluateAll(nodes => nodes.length === 4 && nodes.every(el =>
-    el.offsetTop === nodes[0].offsetTop && el.getBoundingClientRect().right <= innerWidth && el.offsetHeight >= 44)));
+    el.getBoundingClientRect().right <= innerWidth && el.offsetHeight >= 44)));
+  assert.ok(await covers.evaluateAll(nodes => {
+    const [a,b,c,d] = nodes.map(n => n.getBoundingClientRect());
+    return a.top === b.top && c.top === d.top && c.top > a.bottom;
+  }));
+  await covers.last().locator(".cover-preview-eye").waitFor();
+  await covers.last().tap();
+  await p.locator('.attachment-preview-overlay [aria-label="ปิดรูป"]').tap();
   await p.locator(".trip-cover-picker-first").tap();
   assert.equal(await covers.first().getAttribute("aria-pressed"), "true");
-  await covers.nth(1).tap();
-  await p.locator(".trip-cover-picker-delete").tap();
+  await p.locator(".trip-cover-picker-delete").nth(1).tap();
   assert.equal(await covers.count(), 3);
   await p.setViewportSize({width:390,height:844});
   await p.goto("/trips");

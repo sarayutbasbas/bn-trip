@@ -35,7 +35,7 @@ import { watchUpdates } from "./updates";
 import { LoginScreen } from "@/src/components/login-screen";
 import { BNTripApp } from "@/src/components/bn-trip-app";
 import { MAIN_TABS, LAST_TAB_COOKIE } from "@/src/lib/main-tabs";
-import { currentRoute, router, useRoute } from "./navigation";
+import { currentRoute, positions, router, useRoute } from "./navigation";
 import { recentlyRead, enableReads, snapshot, startSession } from "./offline";
 
 type Profile = NonNullable<Awaited<ReturnType<typeof startSession>>>;
@@ -98,6 +98,7 @@ async function screen(
   show: (node: ReactNode, sourceBody?: string) => void,
   signal: AbortSignal,
   switchingTab: boolean,
+  directoryVersion: string,
   restoredBody?: string,
 ) {
   const path = currentRoute().pathname;
@@ -167,6 +168,7 @@ async function screen(
         return (
           <BNTripApp
             {...base}
+            key={directoryVersion}
             page="trips"
             initialTripDirectory={list && JSON.parse(list.body)}
             initialTripFilters={{
@@ -362,6 +364,7 @@ function ready() {
 let resuming = false;
 function App({ account }: { account: Profile }) {
   const route = useRoute();
+  const directoryVersion = useRef("");
   const lastPath = useRef("");
   // Keep just the most recent parent tab. Activity owns its DOM and local UI state.
   const parent = useRef<{ url: string; screen: Screen; body?: string } | null>(
@@ -426,12 +429,18 @@ function App({ account }: { account: Profile }) {
     const resumed = resuming;
     resuming = false;
     const switchingTab = tab && path !== lastPath.current;
+    // Explicit searches must replace the retained directory, even for the same country.
+    if (path === "/trips" && switchingTab && !returning && new URL(url, location.origin).searchParams.has("q")) {
+      directoryVersion.current = route;
+      positions.delete(path);
+    }
     lastPath.current = path;
     screen(
       account,
       show,
       controller.signal,
       switchingTab,
+      directoryVersion.current,
       returning ? parent.current?.body : undefined,
     ).catch((error) => {
       if (controller.signal.aborted) return;
