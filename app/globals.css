@@ -11437,7 +11437,6 @@ html.dark .home-upcoming-grid .trip-card-flights {
 .dashboard-home > .trip-invitations,
 .dashboard-home > .nearby-flight-section,
 .dashboard-home > .dashboard-badge-section,
-.dashboard-home > .dashboard-memory-stats,
 .dashboard-home > .country-highlights,
 .dashboard-home > .past-section,
 .dashboard-home > .dashboard-ideas-section,
@@ -11818,89 +11817,6 @@ html.dark .dashboard-badge-section > button {
 html.dark .dashboard-badge-ring { background: #242426; }
 html.dark .dashboard-badge-ring b { color: #ff6b00; }
 html.dark .dashboard-badge-copy em { color: #c6c6ca; }
-
-.dashboard-memory-stats > h2 {
-  margin: 0 0 8px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 500;
-}
-.dashboard-memory-stats > h2 svg {
-  color: var(--orange);
-}
-.dashboard-memory-stats > div {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.dashboard-memory-stats button {
-  min-width: 0;
-  min-height: 58px;
-  padding: 8px 3px;
-  border: .5px solid var(--line);
-  border-radius: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  color: var(--ink);
-  background: color-mix(in srgb, var(--orange) 6%, var(--surface-solid));
-  box-shadow: var(--shadow-sm);
-  text-align: left;
-  cursor: pointer;
-}
-.dashboard-memory-stats button:nth-child(2) {
-  background: color-mix(in srgb, #3dd6b0 10%, var(--surface-solid));
-}
-.dashboard-memory-stats button:nth-child(3) {
-  background: color-mix(in srgb, #79a9ff 12%, var(--surface-solid));
-}
-.dashboard-memory-stats button > i {
-  width: 22px;
-  height: 22px;
-  flex: 0 0 22px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  background: var(--brand-gradient);
-  font-style: normal;
-}
-.dashboard-memory-stats button:nth-child(2) > i { background: #38bfa2; }
-.dashboard-memory-stats button:nth-child(3) > i { background: #79a9ff; }
-.dashboard-memory-stats button > span,
-.dashboard-memory-stats strong,
-.dashboard-memory-stats small {
-  min-width: 0;
-  display: block;
-}
-.dashboard-memory-stats strong {
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1;
-}
-.dashboard-memory-stats small {
-  margin-top: 1px;
-  padding-top: 1px;
-  overflow: visible;
-  color: var(--muted);
-  font-size: var(--detail-size);
-  line-height: 1.5;
-  white-space: nowrap;
-}
-html.dark .dashboard-memory-stats button {
-  border-color: rgba(255,255,255,.12);
-  background: color-mix(in srgb, var(--orange) 8%, #1c1c1e);
-}
-html.dark .dashboard-memory-stats button:nth-child(2) {
-  background: color-mix(in srgb, #2fb99b 9%, #1c1c1e);
-}
-html.dark .dashboard-memory-stats button:nth-child(3) {
-  background: color-mix(in srgb, #79a9ff 10%, #1c1c1e);
-}
 
 /* Trip names never make a card grow beyond two lines. */
 

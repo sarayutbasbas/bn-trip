@@ -24,6 +24,7 @@ try {
     const response = await route.fetch();
     const json = await response.json();
     (json.initialDashboard || json).countryHighlights = [
+      {countryCode:"TH", country:"ไทย", trips:99, reviewCount:0, averageRating:0},
       {countryCode:"JP", country:"Japan", trips:3, reviewCount:2, averageRating:4.8},
     ];
     await route.fulfill({response, json});
@@ -36,6 +37,10 @@ try {
   await hero.waitFor();
   const flag = p.locator(".country-highlight-item").first();
   await flag.waitFor();
+  assert.equal(await p.locator(".dashboard-memory-stats").count(),0);
+  assert.equal(await p.locator(".country-highlight-item").count(),1);
+  assert.equal(await flag.locator("strong").innerText(),"ญี่ปุ่น");
+  assert.equal(await p.locator(".country-highlights .section-trip-count").innerText(),"1 ประเทศ");
   assert.equal(await flag.locator(".country-highlight-flag b").count(),0);
   assert.ok(await flag.locator("small").isVisible());
   assert.equal(await p.locator(".dashboard-featured-trip").first().evaluate(el => getComputedStyle(el,"::after").pointerEvents), "none");

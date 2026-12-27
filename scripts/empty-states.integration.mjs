@@ -42,7 +42,7 @@ try {
   await post('/api/trip-ideas',{name:'Idea fixture',countryCode:'JP',locationIds:['JP:kyoto'],kind:'planned',targetMonth:1,targetYear:2028,note:'',coverImageUrl:'/travel-postcard-fallback.jpg'});
   browser('open','http://localhost:8001');
   browser('wait','.past-section');
-  assert(evaluate(`!!document.querySelector('.dashboard-ideas-section')&&!!document.querySelector('.dashboard-memory-stats')`));
+  assert(evaluate(`!!document.querySelector('.dashboard-ideas-section')&&!document.querySelector('.dashboard-memory-stats')`));
   console.log('PASS populated Home: past trips, ideas and memory stats remain visible');
 } finally {
   try { browser('close'); } catch {}

@@ -83,12 +83,8 @@ try {
  browser('click','.app-bottom-navigation-item[aria-label="หน้าแรก"]');browser('wait','.dashboard-quick-actions');
  browser('wait','--fn',"getComputedStyle(document.querySelector('.nav-profile-avatar')).outlineStyle==='none'");
  assert(evaluate("!document.querySelector('.home-profile-btn')"));
- browser('wait','.dashboard-memory-stats');
- assert.deepEqual(evaluate('Array.from(document.querySelectorAll(".dashboard-memory-stats small"),el=>el.textContent)'),['ทริปทั้งหมด','ประเทศที่เคยไป','จังหวัดที่เคยไป']);
- for(const width of [320,390]) {
-   browser('set','viewport',String(width),'844');
-   assert(evaluate(`Array.from(document.querySelectorAll('.dashboard-memory-stats small')).every(el=>{const r=el.getBoundingClientRect(),b=el.closest('button').getBoundingClientRect();return r.right<=b.right&&r.left>=b.left&&el.scrollWidth<=el.clientWidth+1})`),'home labels fit small cards');
- }
+ browser('wait','.dashboard-home');
+ assert(evaluate("!document.querySelector('.dashboard-memory-stats')"));
  await db.query("UPDATE trips SET start_date='2025-01-01',outbound_departure_at='2025-01-01 08:00',return_departure_at='2025-01-02 18:00' WHERE id=$1",[trip.id]);
  browser('open',base+'/analytics');browser('wait','.analytics-memory-kpis article');
  assert(evaluate(`Array.from(document.querySelectorAll('.analytics-memory-kpis article')).every(el=>el.getBoundingClientRect().height===64)`));

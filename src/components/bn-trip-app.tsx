@@ -2630,8 +2630,6 @@ function Dashboard({
   const upcomingForGrid = featuredTrip
     ? upcoming.filter((trip) => trip.id !== featuredTrip.id)
     : upcoming;
-  const visitedCountries = counts.countries ?? countryHighlights.length;
-  const visitedDestinations = counts.destinations ?? 0;
   const unlockedBadges = counts.badges_unlocked ?? 0;
   const totalBadges = counts.badges_total ?? 0;
   const plannedIdeas = tripIdeas.filter((idea) => idea.kind === "planned");
@@ -2767,25 +2765,7 @@ function Dashboard({
         </>
       )}
       <TravelBadgeProgressCard unlocked={unlockedBadges} total={totalBadges} onClick={viewBadges} />
-      {counts.total > 0 && <section className="dashboard-memory-stats" aria-label={t("ความทรงจำของเรา")}>
-        <div>
-          <button type="button" onClick={viewAnalytics}>
-            <i><Luggage size={16} /></i>
-            <span><strong>{counts.total}</strong><small>{t("ทริปทั้งหมด")}</small></span>
-          </button>
-          <button type="button" onClick={viewAnalytics}>
-            <i><Globe2 size={16} /></i>
-            <span><strong>{visitedCountries}</strong><small>{t("ประเทศที่เคยไป")}</small></span>
-          </button>
-          <button type="button" onClick={viewAnalytics}>
-            <i><MapPin size={16} /></i>
-            <span><strong>{visitedDestinations}</strong><small>{t("จังหวัดที่เคยไป")}</small></span>
-          </button>
-        </div>
-      </section>}
-      {countryHighlights.length > 0 && (
-        <PastCountryHighlights items={countryHighlights} />
-      )}
+      <PastCountryHighlights items={countryHighlights} />
       {counts.past > 0 && <div className="past-section">
         {heading(
           "PAST JOURNEYS",
@@ -2891,6 +2871,10 @@ function PastCountryHighlights({ items }: { items: CountryHighlight[] }) {
   const t = useT();
   const lang = useContext(LanguageContext);
   const router = useRouter();
+  const countries = items
+    .map(item => ({ item, country: countryByCode(item.countryCode) || inferTripCountry(item.country) }))
+    .filter(({ country }) => country.code !== "TH");
+  if (!countries.length) return null;
   return (
     <section className="country-highlights" aria-label={t("ประเทศที่เคยไป")}>
       <div className="country-highlights-head">
@@ -2898,14 +2882,12 @@ function PastCountryHighlights({ items }: { items: CountryHighlight[] }) {
 
           <div className="section-title-row">
             <h2><MapIcon size={18} />{t("ประเทศที่เคยไป")}</h2>
-            <span className="section-trip-count">{items.length} {lang === "EN" ? (items.length === 1 ? "country" : "countries") : "ประเทศ"}</span>
+            <span className="section-trip-count">{countries.length} {lang === "EN" ? (countries.length === 1 ? "country" : "countries") : "ประเทศ"}</span>
           </div>
         </div>
       </div>
       <div className="country-highlights-scroll">
-        {items.map((item) => {
-          const country =
-            countryByCode(item.countryCode) || inferTripCountry(item.country);
+        {countries.map(({ item, country }) => {
           const name = lang === "EN" ? country.nameEn : country.nameTh;
           return (
             <button
